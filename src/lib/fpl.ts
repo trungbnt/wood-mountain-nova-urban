@@ -359,31 +359,39 @@ export const getGwSummary = createServerFn({ method: "GET" })
       const chunk = bundle.standings.slice(i, i + chunkSize);
       const packs = await Promise.all(
         chunk.map(async (standing) => {
-          try {
-            const [entryHistory, picksJson, transfers] = await Promise.all([
-              fetchJson<{ current: TeamDash["history"] }>(
-                `https://fantasy.premierleague.com/api/entry/${standing.entry}/history/`,
-              ),
-              fetchJson<{ picks: Pick[] }>(
-                `https://fantasy.premierleague.com/api/entry/${standing.entry}/event/${gw}/picks/`,
-              ),
-              fetchJson<
-                {
-                  element_in: number;
-                  element_out: number;
-                  event: number;
-                }[]
-              >(`https://fantasy.premierleague.com/api/entry/${standing.entry}/transfers/`),
-            ]);
-            return { standing, entryHistory, picks: picksJson.picks, transfers };
-          } catch {
-            return { standing, entryHistory: null, picks: [] as Pick[], transfers: [] };
+          const [picksJson, transfers] = await Promise.all([
+            fetchJson<{
+              entry_history: {
+                event: number;
+                points: number;
+                points_on_bench: number;
+              };
+              picks: Pick[];
+            }>(
+              `https://fantasy.premierleague.com/api/entry/${standing.entry}/event/${gw}/picks/`,
+            ),
+            fetchJson<
+              {
+                element_in: number;
+                element_out: number;
+                event: number;
+              }[]
+            >(`https://fantasy.premierleague.com/api/entry/${standing.entry}/transfers/`),
+          ]);
+          if (picksJson.entry_history.event !== gw) {
+            throw new Error(`FPL returned no GW${gw} points for entry ${standing.entry}`);
           }
+          return {
+            standing,
+            entryHistory: picksJson.entry_history,
+            picks: picksJson.picks,
+            transfers,
+          };
         }),
       );
 
       for (const pack of packs) {
-        const history = pack.entryHistory?.current.find((h) => h.event === gw);
+        const history = pack.entryHistory;
         const captain = pack.picks.find((p) => p.is_captain);
         const captainName =
           boot.elements.find((el) => el.id === captain?.element)?.web_name ?? "—";
