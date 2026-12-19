@@ -20,7 +20,7 @@
  * `process.env`, which is why the merge has to happen before Vite starts.
  */
 import { spawn } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -111,7 +111,21 @@ function main(argv) {
     process.exit(2);
   }
   const env = mergeAppEnv(readAppEnv(projectRoot()), process.env);
-  const child = spawn(command, args, { stdio: "inherit", env });
+  const binDir = join(projectRoot(), "node_modules", ".bin");
+  const localBin = join(binDir, command);
+  let resolvedCommand = command;
+  if (
+    process.platform === "win32" &&
+    !command.includes("/") &&
+    !command.includes("\\") &&
+    existsSync(`${localBin}.cmd`)
+  ) {
+    resolvedCommand = `${localBin}.cmd`;
+  } else if (!command.includes("/") && !command.includes("\\") && existsSync(localBin)) {
+    resolvedCommand = localBin;
+  }
+  const shell = process.platform === "win32" && resolvedCommand.endsWith(".cmd");
+  const child = spawn(resolvedCommand, args, { stdio: "inherit", env, shell });
   // The dev server is long-running and is stopped by signalling this wrapper.
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, () => child.kill(signal));

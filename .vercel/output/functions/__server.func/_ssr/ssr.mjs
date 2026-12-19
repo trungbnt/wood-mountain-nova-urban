@@ -483,7 +483,7 @@ function getSerializedResponseState() {
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-C8ffKv8p.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-Bn7d3sro.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -503,13 +503,17 @@ async function getStartManifest(matchedRoutes) {
 	};
 }
 var manifest = {
+	"5a22a04e05aa086cfea87ee3832cbb109d9179dbc5460f834d732d91e3dc55e2": {
+		functionName: "getGwSummary_createServerFn_handler",
+		importer: () => import("./fpl-DWEwo1ji.mjs")
+	},
 	"b4360aba8a3e92c678025b56b475ce042c0397ae355ea81d1b3bcb29a85783c2": {
 		functionName: "getTeam_createServerFn_handler",
-		importer: () => import("./fpl-DgFby9we.mjs")
+		importer: () => import("./fpl-DWEwo1ji.mjs")
 	},
 	"dff3abc15260ea862c37e78699f549fb72f4064e52054015c953ee44ad288de8": {
 		functionName: "getLeague_createServerFn_handler",
-		importer: () => import("./fpl-DgFby9we.mjs")
+		importer: () => import("./fpl-DWEwo1ji.mjs")
 	}
 };
 async function getServerFnById(id, access) {
@@ -1996,7 +2000,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-J8GSkHIn.mjs").then((n) => n.t),
+		import("./router-C0nSXQ0I.mjs").then((n) => n.t),
 		import("./start-COmmreO7.mjs"),
 		import("./empty-plugin-adapters-CeyhLWeJ.mjs")
 	]);
