@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Trophy, Swords, ScrollText, Star } from "lucide-react";
+import { Trophy, Swords, ScrollText, Star, BarChart3 } from "lucide-react";
 import { getLeague } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
 import { currentSerie } from "@/lib/series";
@@ -85,6 +85,7 @@ function Home() {
 
       <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card to="/live" icon={<Swords className="size-5" />} title="Live H2H" body="Tỉ số từng cặp theo gameweek." />
+        <Card to="/gw-summary" icon={<BarChart3 className="size-5" />} title="Tổng kết GW" body="Top cầu thủ, điểm cao nhất và chỉ số phụ." />
         <Card to="/series" icon={<Trophy className="size-5" />} title="Serie" body="Mỗi 4 vòng một Serie. Serie 10 là vòng 37–38." />
         <Card to="/rules" icon={<ScrollText className="size-5" />} title="Điều lệ" body="Cách tính điểm, chỉ số phụ và kỷ luật." />
         <Card to="/standings" icon={<Star className="size-5" />} title="Bảng tổng" body="Thắng, hòa, thua và điểm FPL cả mùa." />
@@ -108,7 +109,7 @@ function Card({
   title,
   body,
 }: {
-  to: "/live" | "/series" | "/rules" | "/standings";
+  to: "/live" | "/gw-summary" | "/series" | "/rules" | "/standings";
   icon: ReactNode;
   title: string;
   body: string;

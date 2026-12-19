@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as GwSummaryRouteImport } from './routes/gw-summary'
 import { Route as LiveRouteImport } from './routes/live'
 import { Route as RulesRouteImport } from './routes/rules'
 import { Route as SeriesRouteImport } from './routes/series'
@@ -19,6 +20,11 @@ import { Route as TeamEntryIdRouteImport } from './routes/team.$entryId'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GwSummaryRoute = GwSummaryRouteImport.update({
+  id: '/gw-summary',
+  path: '/gw-summary',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LiveRoute = LiveRouteImport.update({
@@ -49,6 +55,7 @@ const TeamEntryIdRoute = TeamEntryIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/gw-summary': typeof GwSummaryRoute
   '/live': typeof LiveRoute
   '/rules': typeof RulesRoute
   '/series': typeof SeriesRoute
@@ -57,6 +64,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/gw-summary': typeof GwSummaryRoute
   '/live': typeof LiveRoute
   '/rules': typeof RulesRoute
   '/series': typeof SeriesRoute
@@ -66,6 +74,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/gw-summary': typeof GwSummaryRoute
   '/live': typeof LiveRoute
   '/rules': typeof RulesRoute
   '/series': typeof SeriesRoute
@@ -75,12 +84,26 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/live' | '/rules' | '/series' | '/standings' | '/team/$entryId'
+    | '/'
+    | '/gw-summary'
+    | '/live'
+    | '/rules'
+    | '/series'
+    | '/standings'
+    | '/team/$entryId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/live' | '/rules' | '/series' | '/standings' | '/team/$entryId'
+  to:
+    | '/'
+    | '/gw-summary'
+    | '/live'
+    | '/rules'
+    | '/series'
+    | '/standings'
+    | '/team/$entryId'
   id:
     | '__root__'
     | '/'
+    | '/gw-summary'
     | '/live'
     | '/rules'
     | '/series'
@@ -90,6 +113,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  GwSummaryRoute: typeof GwSummaryRoute
   LiveRoute: typeof LiveRoute
   RulesRoute: typeof RulesRoute
   SeriesRoute: typeof SeriesRoute
@@ -104,6 +128,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gw-summary': {
+      id: '/gw-summary'
+      path: '/gw-summary'
+      fullPath: '/gw-summary'
+      preLoaderRoute: typeof GwSummaryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/live': {
@@ -146,6 +177,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  GwSummaryRoute: GwSummaryRoute,
   LiveRoute: LiveRoute,
   RulesRoute: RulesRoute,
   SeriesRoute: SeriesRoute,

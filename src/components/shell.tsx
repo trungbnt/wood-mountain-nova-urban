@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 const links = [
   { to: "/", label: "Trang chủ" },
   { to: "/live", label: "Live H2H" },
+  { to: "/gw-summary", label: "Tổng kết GW" },
   { to: "/series", label: "Serie" },
   { to: "/standings", label: "Bảng xếp hạng" },
   { to: "/rules", label: "Điều lệ" },

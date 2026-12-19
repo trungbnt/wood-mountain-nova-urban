@@ -232,6 +232,41 @@ export type TeamDash = {
   players: Record<number, ElementLite>;
 };
 
+export type GwSummaryPlayer = {
+  id: number;
+  name: string;
+  team: number;
+  points: number;
+  owners: { entry: number; name: string; manager: string }[];
+};
+
+export type GwSummaryTeam = {
+  entry: number;
+  name: string;
+  manager: string;
+  gwPoints: number;
+  benchPoints: number;
+  captainName: string;
+  captainPoints: number;
+  transferCount: number;
+  transferGain: number;
+};
+
+export type GwSummary = {
+  gw: number;
+  eventName: string;
+  deadline: string;
+  finished: boolean;
+  topPlayer: GwSummaryPlayer | null;
+  highest: GwSummaryTeam | null;
+  lowest: GwSummaryTeam | null;
+  bestCaptain: GwSummaryTeam | null;
+  biggestBench: GwSummaryTeam | null;
+  bestTransfer: GwSummaryTeam | null;
+  worstTransfer: GwSummaryTeam | null;
+  teams: GwSummaryTeam[];
+};
+
 export const getTeam = createServerFn({ method: "GET" })
   .validator((d: { entryId: number }) => {
     const id = Number(d?.entryId);
@@ -286,4 +321,151 @@ export const getTeam = createServerFn({ method: "GET" })
       gw: current,
       players,
     } satisfies TeamDash;
+  });
+
+export const getGwSummary = createServerFn({ method: "GET" })
+  .validator((d: { gw?: number }) => {
+    const gw = d?.gw ? Number(d.gw) : undefined;
+    if (gw !== undefined && (!Number.isFinite(gw) || gw <= 0)) {
+      throw new Error("Gameweek không hợp lệ");
+    }
+    return { gw };
+  })
+  .handler(async ({ data }) => {
+    const bundle = await loadBundle();
+    const latest =
+      bundle.events.find((e) => e.is_current)?.id ??
+      [...bundle.events].reverse().find((e) => e.finished)?.id ??
+      1;
+    const gw = data.gw ?? latest;
+    const event = bundle.events.find((e) => e.id === gw);
+    if (!event) throw new Error("Không tìm thấy Gameweek");
+
+    const [live, boot] = await Promise.all([
+      fetchJson<{ elements: { id: number; stats: { total_points: number } }[] }>(
+        `https://fantasy.premierleague.com/api/event/${gw}/live/`,
+      ),
+      fetchJson<{ elements: ElementLite[] }>(
+        "https://fantasy.premierleague.com/api/bootstrap-static/",
+      ),
+    ]);
+    const playerPoints = new Map(live.elements.map((el) => [el.id, el.stats.total_points]));
+
+    const teams: GwSummaryTeam[] = [];
+    const playerOwners = new Map<number, GwSummaryPlayer["owners"]>();
+    const chunkSize = 5;
+
+    for (let i = 0; i < bundle.standings.length; i += chunkSize) {
+      const chunk = bundle.standings.slice(i, i + chunkSize);
+      const packs = await Promise.all(
+        chunk.map(async (standing) => {
+          try {
+            const [entryHistory, picksJson, transfers] = await Promise.all([
+              fetchJson<{ current: TeamDash["history"] }>(
+                `https://fantasy.premierleague.com/api/entry/${standing.entry}/history/`,
+              ),
+              fetchJson<{ picks: Pick[] }>(
+                `https://fantasy.premierleague.com/api/entry/${standing.entry}/event/${gw}/picks/`,
+              ),
+              fetchJson<
+                {
+                  element_in: number;
+                  element_out: number;
+                  event: number;
+                }[]
+              >(`https://fantasy.premierleague.com/api/entry/${standing.entry}/transfers/`),
+            ]);
+            return { standing, entryHistory, picks: picksJson.picks, transfers };
+          } catch {
+            return { standing, entryHistory: null, picks: [] as Pick[], transfers: [] };
+          }
+        }),
+      );
+
+      for (const pack of packs) {
+        const history = pack.entryHistory?.current.find((h) => h.event === gw);
+        const captain = pack.picks.find((p) => p.is_captain);
+        const captainName =
+          boot.elements.find((el) => el.id === captain?.element)?.web_name ?? "—";
+        const captainPoints = captain
+          ? (playerPoints.get(captain.element) ?? 0) * (captain.multiplier || 1)
+          : 0;
+
+        const gwTransfers = pack.transfers.filter((t) => t.event === gw);
+        const transferGain = gwTransfers.reduce(
+          (sum, t) =>
+            sum +
+            (playerPoints.get(t.element_in) ?? 0) -
+            (playerPoints.get(t.element_out) ?? 0),
+          0,
+        );
+
+        teams.push({
+          entry: pack.standing.entry,
+          name: pack.standing.entry_name,
+          manager: pack.standing.player_name,
+          gwPoints: history?.points ?? 0,
+          benchPoints: history?.points_on_bench ?? 0,
+          captainName,
+          captainPoints,
+          transferCount: gwTransfers.length,
+          transferGain,
+        });
+
+        for (const pick of pack.picks) {
+          const owners = playerOwners.get(pick.element) ?? [];
+          owners.push({
+            entry: pack.standing.entry,
+            name: pack.standing.entry_name,
+            manager: pack.standing.player_name,
+          });
+          playerOwners.set(pick.element, owners);
+        }
+      }
+    }
+
+    const topCandidates: GwSummaryPlayer[] = [];
+    for (const el of boot.elements) {
+      const points = playerPoints.get(el.id) ?? 0;
+      if (points <= 0) continue;
+      const owners = playerOwners.get(el.id);
+      if (!owners?.length) continue;
+      topCandidates.push({
+        id: el.id,
+        name: el.web_name,
+        team: el.team,
+        points,
+        owners,
+      });
+    }
+
+    const sortedTeams = [...teams].sort((a, b) => b.gwPoints - a.gwPoints);
+    const highest = sortedTeams[0] ?? null;
+    const lowest = [...teams].sort((a, b) => a.gwPoints - b.gwPoints)[0] ?? null;
+    const bestCaptain =
+      [...teams].sort((a, b) => b.captainPoints - a.captainPoints)[0] ?? null;
+    const biggestBench =
+      [...teams].sort((a, b) => b.benchPoints - a.benchPoints)[0] ?? null;
+    const transferTeams = teams.filter((team) => team.transferCount > 0);
+    const bestTransfer =
+      [...transferTeams].sort((a, b) => b.transferGain - a.transferGain)[0] ?? null;
+    const worstTransfer =
+      [...transferTeams].sort((a, b) => a.transferGain - b.transferGain)[0] ?? null;
+    const topPlayer =
+      [...topCandidates].sort((a, b) => b.points - a.points)[0] ?? null;
+
+    return {
+      gw,
+      eventName: event.name,
+      deadline: event.deadline_time,
+      finished: event.finished,
+      topPlayer,
+      highest,
+      lowest,
+      bestCaptain,
+      biggestBench,
+      bestTransfer,
+      worstTransfer,
+      teams,
+    } satisfies GwSummary;
   });
