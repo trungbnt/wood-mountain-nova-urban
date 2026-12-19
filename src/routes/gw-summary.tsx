@@ -140,6 +140,7 @@ function GwSummaryPage() {
           unit="transfer pts"
           team={data.bestTransfer}
           detail={data.bestTransfer ? `${data.bestTransfer.transferCount} transfer${data.bestTransfer.transferCount === 1 ? "" : "s"}` : undefined}
+          unavailable={!data.transfersAvailable}
         />
         <StatCard
           icon={<TrendingDown />}
@@ -149,6 +150,7 @@ function GwSummaryPage() {
           unit="transfer pts"
           team={data.worstTransfer}
           detail={data.worstTransfer ? `${data.worstTransfer.transferCount} transfer${data.worstTransfer.transferCount === 1 ? "" : "s"}` : undefined}
+          unavailable={!data.transfersAvailable}
         />
       </section>
 
@@ -189,14 +191,16 @@ function StatCard({
   unit,
   team,
   detail,
+  unavailable = false,
 }: {
   icon: ReactNode;
   tone: string;
   label: string;
-  value?: number;
+  value?: number | null;
   unit: string;
   team: GwSummaryTeam | null;
   detail?: string;
+  unavailable?: boolean;
 }) {
   return (
     <article className={`gw-stat-card tone-${tone}`}>
@@ -212,7 +216,9 @@ function StatCard({
           {team.name}
         </Link>
       ) : (
-        <span className="gw-stat-team">Chưa có dữ liệu</span>
+        <span className="gw-stat-team">
+          {unavailable ? "Tạm thời không khả dụng" : "Chưa có dữ liệu"}
+        </span>
       )}
       <div className="gw-stat-score">
         <strong>{value ?? "—"}</strong>

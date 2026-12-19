@@ -248,8 +248,8 @@ export type GwSummaryTeam = {
   benchPoints: number;
   captainName: string;
   captainPoints: number;
-  transferCount: number;
-  transferGain: number;
+  transferCount: number | null;
+  transferGain: number | null;
 };
 
 export type GwSummary = {
@@ -264,6 +264,7 @@ export type GwSummary = {
   biggestBench: GwSummaryTeam | null;
   bestTransfer: GwSummaryTeam | null;
   worstTransfer: GwSummaryTeam | null;
+  transfersAvailable: boolean;
   teams: GwSummaryTeam[];
 };
 
@@ -376,7 +377,12 @@ export const getGwSummary = createServerFn({ method: "GET" })
                 element_out: number;
                 event: number;
               }[]
-            >(`https://fantasy.premierleague.com/api/entry/${standing.entry}/transfers/`),
+            >(`https://fantasy.premierleague.com/api/entry/${standing.entry}/transfers/`).catch(
+              (error: unknown) => {
+                console.error(`Unable to load FPL transfers for entry ${standing.entry}`, error);
+                return null;
+              },
+            ),
           ]);
           if (picksJson.entry_history.event !== gw) {
             throw new Error(`FPL returned no GW${gw} points for entry ${standing.entry}`);
@@ -399,14 +405,14 @@ export const getGwSummary = createServerFn({ method: "GET" })
           ? (playerPoints.get(captain.element) ?? 0) * (captain.multiplier || 1)
           : 0;
 
-        const gwTransfers = pack.transfers.filter((t) => t.event === gw);
-        const transferGain = gwTransfers.reduce(
+        const gwTransfers = pack.transfers?.filter((t) => t.event === gw) ?? null;
+        const transferGain = gwTransfers?.reduce(
           (sum, t) =>
             sum +
             (playerPoints.get(t.element_in) ?? 0) -
             (playerPoints.get(t.element_out) ?? 0),
           0,
-        );
+        ) ?? null;
 
         teams.push({
           entry: pack.standing.entry,
@@ -416,7 +422,7 @@ export const getGwSummary = createServerFn({ method: "GET" })
           benchPoints: history?.points_on_bench ?? 0,
           captainName,
           captainPoints,
-          transferCount: gwTransfers.length,
+          transferCount: gwTransfers?.length ?? null,
           transferGain,
         });
 
@@ -454,11 +460,14 @@ export const getGwSummary = createServerFn({ method: "GET" })
       [...teams].sort((a, b) => b.captainPoints - a.captainPoints)[0] ?? null;
     const biggestBench =
       [...teams].sort((a, b) => b.benchPoints - a.benchPoints)[0] ?? null;
-    const transferTeams = teams.filter((team) => team.transferCount > 0);
+    const transfersAvailable = teams.every((team) => team.transferCount !== null);
+    const transferTeams = transfersAvailable
+      ? teams.filter((team) => (team.transferCount ?? 0) > 0)
+      : [];
     const bestTransfer =
-      [...transferTeams].sort((a, b) => b.transferGain - a.transferGain)[0] ?? null;
+      [...transferTeams].sort((a, b) => (b.transferGain ?? 0) - (a.transferGain ?? 0))[0] ?? null;
     const worstTransfer =
-      [...transferTeams].sort((a, b) => a.transferGain - b.transferGain)[0] ?? null;
+      [...transferTeams].sort((a, b) => (a.transferGain ?? 0) - (b.transferGain ?? 0))[0] ?? null;
     const topPlayer =
       [...topCandidates].sort((a, b) => b.points - a.points)[0] ?? null;
 
@@ -474,6 +483,7 @@ export const getGwSummary = createServerFn({ method: "GET" })
       biggestBench,
       bestTransfer,
       worstTransfer,
+      transfersAvailable,
       teams,
     } satisfies GwSummary;
   });
