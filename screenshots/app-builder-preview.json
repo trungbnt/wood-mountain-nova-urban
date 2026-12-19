@@ -1,0 +1,38 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "MUSVN Premier League",
+      "hasCanvas": false,
+      "bodyTextLen": 1189,
+      "bodyTextHash": "a95ed617010c89896db838e2a0a99db967f80cf0ef9ca88118dac4b4d1bbbdd3",
+      "bodyTextPrefix": "MUSVN Premier League Trang chủ Live H2H Serie Bảng xếp hạng Điều",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "MUSVN Premier League",
+      "hasCanvas": false,
+      "bodyTextLen": 1117,
+      "bodyTextHash": "e6aa30f22f3c72edff6d695bef14debeb25e241b2bdb740d89868e0f124928ca",
+      "bodyTextPrefix": "MUSVN Premier League 2026/27 · HEAD-TO-HEAD · 20 ĐỘI MUSVN PREMI",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [
+    "BRAND NOTE: no custom public/og.jpg — the platform will serve the og.grok.me placeholder. Custom cards are the default for games of every kind (DOM board/word games included), whimsical apps, creative tools, and brand-forward pages — only plain utilities (converters, CRUD trackers, admin dashboards) keep the placeholder. If this app is not a plain utility, finish the brand-asset pass per /workspace/.grok/skills/og/SKILL.md."
+  ],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}
