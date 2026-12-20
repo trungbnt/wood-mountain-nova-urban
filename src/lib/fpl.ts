@@ -108,8 +108,11 @@ async function loadBundle(): Promise<LeagueBundle> {
   ]);
 
   const matches: H2HMatch[] = [];
+  const entryIds = standingsJson.standings.results.map((standing) => standing.entry);
+  const currentEventId = boot.events.find((event) => event.is_current)?.id;
+  const entriesWithCurrentMatch = new Set<number>();
   let page = 1;
-  for (let i = 0; i < 12; i++) {
+  while (true) {
     const chunk = await fetchJson<{
       has_next: boolean;
       results: H2HMatch[];
@@ -117,7 +120,18 @@ async function loadBundle(): Promise<LeagueBundle> {
       `https://fantasy.premierleague.com/api/leagues-h2h-matches/league/${LEAGUE_ID}/?page=${page}`,
     );
     matches.push(...chunk.results);
-    if (!chunk.has_next) break;
+    for (const match of chunk.results) {
+      if (match.event === currentEventId) {
+        entriesWithCurrentMatch.add(match.entry_1_entry);
+        entriesWithCurrentMatch.add(match.entry_2_entry);
+      }
+    }
+    if (
+      !chunk.has_next ||
+      (currentEventId !== undefined && entryIds.every((entry) => entriesWithCurrentMatch.has(entry)))
+    ) {
+      break;
+    }
     page += 1;
   }
 
@@ -142,7 +156,7 @@ async function loadBundle(): Promise<LeagueBundle> {
   const deadlinePassed = current ? Date.parse(current.deadline_time) <= Date.now() : false;
   data.live =
     current && deadlinePassed && !current.finished
-      ? await loadLive(current.id, data.standings.map((s) => s.entry))
+      ? await loadLive(current.id, entryIds)
       : null;
 
   cache = { at: Date.now(), data };
