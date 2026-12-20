@@ -44,8 +44,6 @@ export type GwMeta = {
 
 export type LiveScore = {
   event: number;
-  provisional: boolean;
-  byEntry: Record<number, number>;
   entries: Record<number, LiveEntry>;
 };
 
@@ -65,7 +63,6 @@ export type LivePlayer = {
 };
 
 export type LiveEntry = {
-  points: number;
   teamValue: number;
   bank: number;
   transfers: number | null;
@@ -196,7 +193,6 @@ async function loadLive(eventId: number, entryIds: number[]): Promise<LiveScore>
     return fixturesFinished(id);
   };
 
-  const byEntry: Record<number, number> = {};
   const entryData: Record<number, LiveEntry> = {};
   const chunkSize = 5;
   for (let i = 0; i < entryIds.length; i += chunkSize) {
@@ -244,7 +240,6 @@ async function loadLive(eventId: number, entryIds: number[]): Promise<LiveScore>
         slot.element = sub.element;
         bench.splice(bench.indexOf(sub), 1);
       }
-      byEntry[pack.entry] = active.reduce((sum, p) => sum + (pts.get(p.element)?.points ?? 0) * (p.multiplier || 1), 0);
       const positionName = (type: number): LivePlayer["position"] =>
         type === 1 ? "GKP" : type === 2 ? "DEF" : type === 3 ? "MID" : "FWD";
       const toPlayer = (pick: { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean }, isBench: boolean): LivePlayer => ({
@@ -262,7 +257,6 @@ async function loadLive(eventId: number, entryIds: number[]): Promise<LiveScore>
         bench: isBench,
       });
       entryData[pack.entry] = {
-        points: byEntry[pack.entry],
         teamValue: (pack.body.entry_history.value ?? 0) / 10,
         bank: (pack.body.entry_history.bank ?? 0) / 10,
         transfers: pack.body.entry_history.event_transfers ?? null,
@@ -276,7 +270,7 @@ async function loadLive(eventId: number, entryIds: number[]): Promise<LiveScore>
     }
   }
 
-  return { event: eventId, provisional: true, byEntry, entries: entryData };
+  return { event: eventId, entries: entryData };
 }
 
 export const getLeague = createServerFn({ method: "GET" }).handler(async () => {

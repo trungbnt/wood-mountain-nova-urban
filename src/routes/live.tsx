@@ -62,12 +62,8 @@ function Live() {
       {refreshError ? <p className="live-refresh-error" role="alert">{refreshError}</p> : null}
       <ul className="live-matches">
         {rows.map((m) => {
-          const p1 = liveOn
-            ? (data.live?.byEntry[m.entry_1_entry] ?? m.entry_1_points)
-            : m.entry_1_points;
-          const p2 = liveOn
-            ? (data.live?.byEntry[m.entry_2_entry] ?? m.entry_2_points)
-            : m.entry_2_points;
+          const p1 = m.entry_1_points;
+          const p2 = m.entry_2_points;
           const e1 = data.live?.entries[m.entry_1_entry];
           const e2 = data.live?.entries[m.entry_2_entry];
           const expanded = expandedMatch === m.id;
