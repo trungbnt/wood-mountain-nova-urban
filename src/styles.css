@@ -512,28 +512,43 @@
   color: var(--color-muted);
 }
 
-.live-picker-wrap {
-  position: relative;
-}
-
-.live-picker-wrap svg {
-  position: absolute;
-  right: 0.75rem;
-  top: 0.95rem;
-  width: 0.9rem;
-  pointer-events: none;
-}
-
-.live-picker {
-  appearance: none;
-  height: 2.75rem;
-  min-width: 6.5rem;
-  border: 1px solid var(--color-line);
+.live-refresh-button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 0;
   border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-ink);
-  padding: 0 2.25rem 0 0.9rem;
+  background: var(--color-primary);
+  color: var(--color-primary-fg);
+  padding: 0 1rem;
+  font-size: 0.78rem;
   font-weight: 800;
+}
+
+.live-refresh-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.live-refresh-button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.live-refresh-button .is-refreshing {
+  animation: live-refresh-spin 900ms linear infinite;
+}
+
+.live-refresh-error {
+  margin: 0 0 0.75rem;
+  color: var(--color-accent);
+  font-size: 0.82rem;
+}
+
+@keyframes live-refresh-spin {
+  to { transform: rotate(360deg); }
 }
 
 .live-matches {
@@ -596,8 +611,16 @@
   white-space: nowrap;
 }
 
-.live-summary-team.left .live-summary-name {
+.live-summary-team.winner .live-summary-name {
+  color: var(--color-primary);
+}
+
+.live-summary-team.loser .live-summary-name {
   color: var(--color-accent);
+}
+
+.live-summary-team.draw .live-summary-name {
+  color: var(--color-gold);
 }
 
 .live-summary-role {
@@ -659,12 +682,19 @@
   white-space: nowrap;
 }
 
-.live-summary-score strong:first-child {
+.live-summary-score strong.winner,
+.live-score b.winner {
   color: var(--color-primary);
 }
 
-.live-summary-score strong:last-of-type {
+.live-summary-score strong.loser,
+.live-score b.loser {
   color: var(--color-accent);
+}
+
+.live-summary-score strong.draw,
+.live-score b.draw {
+  color: var(--color-gold);
 }
 
 .live-summary-score > span {
@@ -717,7 +747,7 @@
   text-align: left;
 }
 
-.live-team-meta > div:first-child,
+.live-team-meta-side,
 .live-team-meta-right {
   display: flex;
   flex-direction: column;
@@ -740,6 +770,18 @@
 .live-team-meta-right {
   align-items: flex-end;
   text-align: right;
+}
+
+.live-team-meta-side.winner strong {
+  color: var(--color-primary);
+}
+
+.live-team-meta-side.loser strong {
+  color: var(--color-accent);
+}
+
+.live-team-meta-side.draw strong {
+  color: var(--color-gold);
 }
 
 .live-metric-label {
@@ -793,12 +835,10 @@
 }
 
 .live-score b:first-child {
-  color: var(--color-primary);
   text-align: right;
 }
 
 .live-score b:last-child {
-  color: var(--color-accent);
   text-align: left;
 }
 

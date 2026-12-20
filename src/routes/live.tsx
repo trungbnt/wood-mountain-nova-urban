@@ -1,5 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, RefreshCw, Wallet } from "lucide-react";
 import { getLeague, type LiveEntry, type LivePlayer } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
@@ -12,57 +12,66 @@ export const Route = createFileRoute("/live")({
 function Live() {
   const data = Route.useLoaderData();
   const router = useRouter();
-  const played = [...new Set(data.matches.map((m) => m.event))].sort((a, b) => a - b);
-  const current = data.events.find((e) => e.is_current)?.id ?? played.at(-1) ?? 1;
-  const [gw, setGw] = useState(current);
+  const current = data.events.find((e) => e.is_current)?.id;
   const [expandedMatch, setExpandedMatch] = useState<number | null>(null);
-  const liveOn = data.live?.event === gw;
-  const rows = data.matches.filter((m) => m.event === gw);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const liveOn = current !== undefined && data.live?.event === current;
+  const rows = current === undefined ? [] : data.matches.filter((m) => m.event === current);
 
-  useEffect(() => {
-    if (!data.live) return;
-    const timer = setInterval(() => {
-      router.invalidate();
-    }, 30_000);
-    return () => clearInterval(timer);
-  }, [data.live, router]);
+  const refreshLive = async () => {
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      await router.invalidate();
+    } catch (error) {
+      setRefreshError(error instanceof Error ? error.message : "Không thể cập nhật điểm live.");
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <Shell updated={data.updatedAt}>
       <div className="live-head">
         <div>
-          <p className="live-kicker">MUSVN · {liveOn ? "Live H2H" : "Điểm chính thức"}</p>
+          <p className="live-kicker">
+            MUSVN · {liveOn ? "Live H2H" : "Điểm chính thức"} · GW{current ?? "—"}
+          </p>
           <h1>Vòng đấu</h1>
         </div>
         <div className="live-controls">
           {liveOn ? (
-            <span className="live-status"><RefreshCw /> Tự động 30 giây</span>
+            <span className="live-status">Đang live</span>
           ) : (
-            <span className="live-status muted">FPL chính thức</span>
+            <span className="live-status muted">Điểm FPL</span>
           )}
-          <div className="live-picker-wrap">
-            <select
-              aria-label="Chọn vòng đấu"
-              value={gw}
-              onChange={(event) => {
-                setGw(Number(event.target.value));
-                setExpandedMatch(null);
-              }}
-              className="live-picker"
-            >
-              {played.map((id) => <option key={id} value={id}>GW{id}</option>)}
-            </select>
-            <ChevronDown />
-          </div>
+          <button
+            type="button"
+            className="live-refresh-button"
+            onClick={() => void refreshLive()}
+            disabled={refreshing}
+            aria-label={refreshing ? "Đang cập nhật điểm live" : "Cập nhật điểm live"}
+          >
+            <RefreshCw className={refreshing ? "is-refreshing" : ""} />
+            <span>{refreshing ? "Đang tải" : "Cập nhật"}</span>
+          </button>
         </div>
       </div>
+      {refreshError ? <p className="live-refresh-error" role="alert">{refreshError}</p> : null}
       <ul className="live-matches">
         {rows.map((m) => {
-          const p1 = liveOn ? (data.live?.byEntry[m.entry_1_entry] ?? m.entry_1_points) : m.entry_1_points;
-          const p2 = liveOn ? (data.live?.byEntry[m.entry_2_entry] ?? m.entry_2_points) : m.entry_2_points;
+          const p1 = liveOn
+            ? (data.live?.byEntry[m.entry_1_entry] ?? m.entry_1_points)
+            : m.entry_1_points;
+          const p2 = liveOn
+            ? (data.live?.byEntry[m.entry_2_entry] ?? m.entry_2_points)
+            : m.entry_2_points;
           const e1 = data.live?.entries[m.entry_1_entry];
           const e2 = data.live?.entries[m.entry_2_entry];
           const expanded = expandedMatch === m.id;
+          const leftTone = scoreTone(p1, p2);
+          const rightTone = scoreTone(p2, p1);
           return (
             <li key={m.id} className={`live-match ${expanded ? "expanded" : ""}`}>
               <button
@@ -72,13 +81,13 @@ function Live() {
                 aria-controls={`live-details-${m.id}`}
                 onClick={() => setExpandedMatch(expanded ? null : m.id)}
               >
-                <TeamSummary name={m.entry_1_name} entry={e1} align="left" />
+                <TeamSummary name={m.entry_1_name} entry={e1} align="left" tone={leftTone} />
                 <span className="live-summary-score">
-                  <strong>{p1}</strong>
+                  <strong className={leftTone}>{p1}</strong>
                   <span>–</span>
-                  <strong>{p2}</strong>
+                  <strong className={rightTone}>{p2}</strong>
                 </span>
-                <TeamSummary name={m.entry_2_name} entry={e2} align="right" />
+                <TeamSummary name={m.entry_2_name} entry={e2} align="right" tone={rightTone} />
                 <ChevronDown className="live-expand-icon" />
               </button>
               <div id={`live-details-${m.id}`} className="live-details" hidden={!expanded}>
@@ -89,6 +98,8 @@ function Live() {
                   right={e2}
                   leftPoints={p1}
                   rightPoints={p2}
+                  leftTone={leftTone}
+                  rightTone={rightTone}
                 />
                 {e1 && e2 ? (
                   <LineupComparison left={e1} right={e2} />
@@ -101,7 +112,11 @@ function Live() {
             </li>
           );
         })}
-        {rows.length === 0 ? <li className="text-sm text-muted">Chưa có cặp đấu cho vòng này.</li> : null}
+        {rows.length === 0 ? (
+          <li className="text-sm text-muted">
+            {current === undefined ? "Chưa có vòng đấu hiện tại." : "Chưa có cặp đấu cho vòng này."}
+          </li>
+        ) : null}
       </ul>
     </Shell>
   );
@@ -111,10 +126,12 @@ function TeamSummary({
   name,
   entry,
   align,
+  tone,
 }: {
   name: string;
   entry?: LiveEntry;
   align: "left" | "right";
+  tone: ScoreTone;
 }) {
   const captain = entry?.players.find((player) => player.isCaptain);
   const viceCaptain = entry?.players.find((player) => player.isViceCaptain);
@@ -123,7 +140,7 @@ function TeamSummary({
   ).length;
 
   return (
-    <span className={`live-summary-team ${align}`}>
+    <span className={`live-summary-team ${align} ${tone}`}>
       <strong className="live-summary-name">{name}</strong>
       <span className="live-summary-role">
         <b className="captain">C</b>
@@ -140,6 +157,14 @@ function TeamSummary({
   );
 }
 
+type ScoreTone = "winner" | "loser" | "draw";
+
+function scoreTone(points: number, opposingPoints: number): ScoreTone {
+  if (points > opposingPoints) return "winner";
+  if (points < opposingPoints) return "loser";
+  return "draw";
+}
+
 function MatchMeta({
   leftName,
   rightName,
@@ -147,6 +172,8 @@ function MatchMeta({
   right,
   leftPoints,
   rightPoints,
+  leftTone,
+  rightTone,
 }: {
   leftName: string;
   rightName: string;
@@ -154,16 +181,18 @@ function MatchMeta({
   right?: LiveEntry;
   leftPoints: number;
   rightPoints: number;
+  leftTone: ScoreTone;
+  rightTone: ScoreTone;
 }) {
   return (
     <>
       <div className="live-team-meta">
-        <div>
+        <div className={`live-team-meta-side ${leftTone}`}>
           <strong>{leftName}</strong>
           <span>£{left?.teamValue.toFixed(1) ?? "—"}m</span>
         </div>
         <div className="live-metric-label"><Wallet /> Trong ngân sách</div>
-        <div className="live-team-meta-right">
+        <div className={`live-team-meta-side live-team-meta-right ${rightTone}`}>
           <strong>{rightName}</strong>
           <span>£{right?.teamValue.toFixed(1) ?? "—"}m</span>
         </div>
@@ -173,9 +202,9 @@ function MatchMeta({
           <strong>£{left?.bank.toFixed(1) ?? "0.0"}m</strong>
         </div>
         <div className="live-score">
-          <b>{leftPoints}</b>
+          <b className={leftTone}>{leftPoints}</b>
           <span>–</span>
-          <b>{rightPoints}</b>
+          <b className={rightTone}>{rightPoints}</b>
         </div>
         <div>
           <strong>£{right?.bank.toFixed(1) ?? "0.0"}m</strong>
