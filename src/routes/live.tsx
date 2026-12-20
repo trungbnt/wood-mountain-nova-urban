@@ -4,6 +4,7 @@ import { ChevronDown, RefreshCw, Wallet } from "lucide-react";
 import { getLeague, type LiveEntry, type LivePlayer } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
 import { PlayerPhoto } from "@/components/player-photo";
+import { PlayerProfileDialog } from "@/components/player-profile-dialog";
 
 export const Route = createFileRoute("/live")({
   loader: () => getLeague(),
@@ -17,6 +18,7 @@ function Live() {
   const [expandedMatch, setExpandedMatch] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const liveOn = current !== undefined && data.live?.event === current;
   const rows = current === undefined ? [] : data.matches.filter((m) => m.event === current);
 
@@ -99,7 +101,11 @@ function Live() {
                   rightTone={rightTone}
                 />
                 {e1 && e2 ? (
-                  <LineupComparison left={e1} right={e2} />
+                  <LineupComparison
+                    left={e1}
+                    right={e2}
+                    onPlayerSelect={setSelectedPlayerId}
+                  />
                 ) : (
                   <p className="live-details-empty">
                     Đội hình chi tiết chỉ có trong vòng đấu đang được cập nhật trực tiếp.
@@ -115,6 +121,10 @@ function Live() {
           </li>
         ) : null}
       </ul>
+      <PlayerProfileDialog
+        playerId={selectedPlayerId}
+        onClose={() => setSelectedPlayerId(null)}
+      />
     </Shell>
   );
 }
@@ -238,7 +248,15 @@ function ChipRow({ left, right }: { left?: LiveEntry; right?: LiveEntry }) {
   );
 }
 
-function LineupComparison({ left, right }: { left: LiveEntry; right: LiveEntry }) {
+function LineupComparison({
+  left,
+  right,
+  onPlayerSelect,
+}: {
+  left: LiveEntry;
+  right: LiveEntry;
+  onPlayerSelect: (playerId: number) => void;
+}) {
   const leftStarting = left.players.filter((player) => !player.bench);
   const rightStarting = right.players.filter((player) => !player.bench);
   const leftBench = left.players.filter((player) => player.bench);
@@ -257,7 +275,12 @@ function LineupComparison({ left, right }: { left: LiveEntry; right: LiveEntry }
     <div className="live-lineups">
       <SectionTitle tone="pink" label={`Cầu thủ khác nhau (${differentCount} / 11)`} />
       {buildDifferenceRows(leftDifferent, rightDifferent).map((row, index) => (
-        <PlayerPair key={`${row.left?.id ?? "l"}-${row.right?.id ?? "r"}-${index}`} left={row.left} right={row.right} />
+        <PlayerPair
+          key={`${row.left?.id ?? "l"}-${row.right?.id ?? "r"}-${index}`}
+          left={row.left}
+          right={row.right}
+          onPlayerSelect={onPlayerSelect}
+        />
       ))}
 
       <SectionTitle tone="green" label={`Cầu thủ chung (${common.length} / 11)`} />
@@ -267,6 +290,7 @@ function LineupComparison({ left, right }: { left: LiveEntry; right: LiveEntry }
           left={player}
           right={rightStarting.find((rightPlayer) => rightPlayer.id === player.id)}
           common
+          onPlayerSelect={onPlayerSelect}
         />
       ))}
 
@@ -277,6 +301,7 @@ function LineupComparison({ left, right }: { left: LiveEntry; right: LiveEntry }
           left={row.left}
           right={row.right}
           bench
+          onPlayerSelect={onPlayerSelect}
         />
       ))}
     </div>
@@ -308,15 +333,17 @@ function PlayerPair({
   right,
   common = false,
   bench = false,
+  onPlayerSelect,
 }: {
   left?: LivePlayer;
   right?: LivePlayer;
   common?: boolean;
   bench?: boolean;
+  onPlayerSelect: (playerId: number) => void;
 }) {
   return (
     <div className={`live-player-row ${bench ? "bench" : ""}`}>
-      <PlayerSide player={left} align="left" />
+      <PlayerSide player={left} align="left" onPlayerSelect={onPlayerSelect} />
       <div className="live-player-score">
         {common ? (
           <>
@@ -330,15 +357,28 @@ function PlayerPair({
           </>
         )}
       </div>
-      <PlayerSide player={right} align="right" />
+      <PlayerSide player={right} align="right" onPlayerSelect={onPlayerSelect} />
     </div>
   );
 }
 
-function PlayerSide({ player, align }: { player?: LivePlayer; align: "left" | "right" }) {
+function PlayerSide({
+  player,
+  align,
+  onPlayerSelect,
+}: {
+  player?: LivePlayer;
+  align: "left" | "right";
+  onPlayerSelect: (playerId: number) => void;
+}) {
   if (!player) return <div className={`live-player-empty ${align}`} />;
   return (
-    <div className={`live-player ${align}`}>
+    <button
+      type="button"
+      className={`live-player ${align}`}
+      aria-label={`Xem thống kê ${player.name}`}
+      onClick={() => onPlayerSelect(player.id)}
+    >
       <div className="live-avatar">
         <PlayerPhoto photo={player.photo} name={player.name} className="live-avatar-image" />
         {player.isCaptain ? <b className="live-c">C</b> : null}
@@ -353,6 +393,6 @@ function PlayerSide({ player, align }: { player?: LivePlayer; align: "left" | "r
         </div>
         {player.multiplier > 1 ? <em>{player.multiplier}×</em> : null}
       </div>
-    </div>
+    </button>
   );
 }

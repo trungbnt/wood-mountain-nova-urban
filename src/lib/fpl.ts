@@ -414,6 +414,7 @@ export const getTeam = createServerFn({ method: "GET" })
           team: el.team,
           element_type: el.element_type,
           now_cost: el.now_cost,
+          photo: el.photo,
         };
       }
     }
@@ -426,6 +427,228 @@ export const getTeam = createServerFn({ method: "GET" })
       gw: current,
       players,
     } satisfies TeamDash;
+  });
+
+type PlayerHistoryRow = {
+  round: number;
+  opponent_team: number;
+  was_home: boolean;
+  total_points: number;
+  minutes: number;
+  goals_scored: number;
+  assists: number;
+  clean_sheets: number;
+  bonus: number;
+  yellow_cards: number;
+  red_cards: number;
+  saves: number;
+  expected_goals: string;
+  expected_assists: string;
+};
+
+type PlayerProfile = {
+  id: number;
+  name: string;
+  firstName: string;
+  lastName: string;
+  photo: string;
+  team: string;
+  position: string;
+  price: number;
+  status: string;
+  news: string;
+  selectedBy: number;
+  form: number;
+  stats: {
+    points: number;
+    minutes: number;
+    goals: number;
+    assists: number;
+    xG: number;
+    xA: number;
+    xGI: number;
+    pointsPerGame: number;
+    appearances: number;
+    xGIper90: number;
+    cleanSheets: number;
+    bonus: number;
+    yellowCards: number;
+    redCards: number;
+    saves: number;
+  };
+  recent: {
+    gameweek: number;
+    opponent: string;
+    home: boolean;
+    points: number;
+    minutes: number;
+    goals: number;
+    assists: number;
+    xGI: number;
+  }[];
+  opponents: {
+    name: string;
+    appearances: number;
+    points: number;
+    pointsPerApp: number;
+    goals: number;
+    assists: number;
+    xGI: number;
+  }[];
+};
+
+const playerProfileCache = new Map<number, { at: number; data: PlayerProfile }>();
+
+export const getPlayerProfile = createServerFn({ method: "GET" })
+  .validator((d: { playerId: number }) => {
+    const playerId = Number(d?.playerId);
+    if (!Number.isInteger(playerId) || playerId <= 0) {
+      throw new Error("Cầu thủ không hợp lệ");
+    }
+    return { playerId };
+  })
+  .handler(async ({ data }) => {
+    const cached = playerProfileCache.get(data.playerId);
+    if (cached && Date.now() - cached.at < 60_000) return cached.data;
+
+    const [boot, summary] = await Promise.all([
+      fetchJson<{
+        elements: {
+          id: number;
+          web_name: string;
+          first_name: string;
+          second_name: string;
+          photo: string;
+          team: number;
+          element_type: number;
+          now_cost: number;
+          status: string;
+          news: string;
+          selected_by_percent: string;
+        }[];
+        teams: { id: number; name: string; short_name: string }[];
+      }>("https://fantasy.premierleague.com/api/bootstrap-static/"),
+      fetchJson<{ history: PlayerHistoryRow[] }>(
+        `https://fantasy.premierleague.com/api/element-summary/${data.playerId}/`,
+      ),
+    ]);
+
+    const player = boot.elements.find((element) => element.id === data.playerId);
+    if (!player) throw new Error("Không tìm thấy cầu thủ trong dữ liệu FPL");
+
+    const teamById = new Map(boot.teams.map((team) => [team.id, team.short_name]));
+    const positionNames = ["", "Thủ môn", "Hậu vệ", "Tiền vệ", "Tiền đạo"];
+    const appearances = summary.history.filter((match) => match.minutes > 0).length;
+    const totals = summary.history.reduce(
+      (acc, match) => ({
+        points: acc.points + match.total_points,
+        minutes: acc.minutes + match.minutes,
+        goals: acc.goals + match.goals_scored,
+        assists: acc.assists + match.assists,
+        xG: acc.xG + (Number(match.expected_goals) || 0),
+        xA: acc.xA + (Number(match.expected_assists) || 0),
+        cleanSheets: acc.cleanSheets + (match.clean_sheets ?? 0),
+        bonus: acc.bonus + (match.bonus ?? 0),
+        yellowCards: acc.yellowCards + (match.yellow_cards ?? 0),
+        redCards: acc.redCards + (match.red_cards ?? 0),
+        saves: acc.saves + (match.saves ?? 0),
+      }),
+      {
+        points: 0,
+        minutes: 0,
+        goals: 0,
+        assists: 0,
+        xG: 0,
+        xA: 0,
+        cleanSheets: 0,
+        bonus: 0,
+        yellowCards: 0,
+        redCards: 0,
+        saves: 0,
+      },
+    );
+    const xG = totals.xG;
+    const xA = totals.xA;
+    const minutes = totals.minutes;
+    const lastFive = summary.history.filter((match) => match.minutes > 0).slice(-5);
+    const grouped = new Map<
+      number,
+      { appearances: number; points: number; goals: number; assists: number; xGI: number }
+    >();
+
+    for (const match of summary.history) {
+      if (match.minutes <= 0) continue;
+      const opponent = grouped.get(match.opponent_team) ?? {
+        appearances: 0,
+        points: 0,
+        goals: 0,
+        assists: 0,
+        xGI: 0,
+      };
+      opponent.appearances += 1;
+      opponent.points += match.total_points;
+      opponent.goals += match.goals_scored;
+      opponent.assists += match.assists;
+      opponent.xGI += (Number(match.expected_goals) || 0) + (Number(match.expected_assists) || 0);
+      grouped.set(match.opponent_team, opponent);
+    }
+
+    const profile: PlayerProfile = {
+      id: player.id,
+      name: player.web_name,
+      firstName: player.first_name,
+      lastName: player.second_name,
+      photo: player.photo,
+      team: teamById.get(player.team) ?? "—",
+      position: positionNames[player.element_type] ?? "—",
+      price: player.now_cost / 10,
+      status: player.status,
+      news: player.news,
+      selectedBy: Number(player.selected_by_percent) || 0,
+      form: lastFive.length
+        ? lastFive.reduce((sum, match) => sum + match.total_points, 0) / lastFive.length
+        : 0,
+      stats: {
+        points: totals.points,
+        minutes,
+        goals: totals.goals,
+        assists: totals.assists,
+        xG,
+        xA,
+        xGI: xG + xA,
+        pointsPerGame: appearances ? totals.points / appearances : 0,
+        appearances,
+        xGIper90: minutes > 0 ? ((xG + xA) * 90) / minutes : 0,
+        cleanSheets: totals.cleanSheets,
+        bonus: totals.bonus,
+        yellowCards: totals.yellowCards,
+        redCards: totals.redCards,
+        saves: totals.saves,
+      },
+      recent: [...summary.history]
+        .reverse()
+        .slice(0, 6)
+        .map((match) => ({
+          gameweek: match.round,
+          opponent: teamById.get(match.opponent_team) ?? "—",
+          home: match.was_home,
+          points: match.total_points,
+          minutes: match.minutes,
+          goals: match.goals_scored,
+          assists: match.assists,
+          xGI: (Number(match.expected_goals) || 0) + (Number(match.expected_assists) || 0),
+        })),
+      opponents: [...grouped.entries()]
+        .map(([teamId, stats]) => ({
+          name: teamById.get(teamId) ?? "—",
+          ...stats,
+          pointsPerApp: stats.points / stats.appearances,
+        }))
+        .sort((a, b) => b.pointsPerApp - a.pointsPerApp),
+    };
+
+    playerProfileCache.set(data.playerId, { at: Date.now(), data: profile });
+    return profile;
   });
 
 export const getGwSummary = createServerFn({ method: "GET" })
@@ -614,3 +837,182 @@ export const getGwSummary = createServerFn({ method: "GET" })
       teams,
     } satisfies GwSummary;
   });
+
+export type MarketPlayer = {
+  id: number;
+  name: string;
+  teamId: number;
+  photo: string;
+  team: string;
+  teamShort: string;
+  price: number;
+  priceChange: number;
+  selectedBy: number;
+  transfersIn: number;
+  transfersOut: number;
+};
+
+export type FdrFixture = {
+  opponent: string;
+  home: boolean;
+  difficulty: number;
+};
+
+export type FdrTeam = {
+  id: number;
+  name: string;
+  shortName: string;
+  averageDifficulty: number | null;
+  players: { id: number; name: string }[];
+  fixtures: (FdrFixture[])[];
+};
+
+export type FplToolsBundle = {
+  updatedAt: string;
+  gameweek: number | null;
+  fdrGameweeks: number[];
+  risers: MarketPlayer[];
+  fallers: MarketPlayer[];
+  transfersIn: MarketPlayer[];
+  transfersOut: MarketPlayer[];
+  fdrTeams: FdrTeam[];
+};
+
+let fplToolsCache: { at: number; data: FplToolsBundle } | null = null;
+
+export const getFplTools = createServerFn({ method: "GET" }).handler(async () => {
+  if (fplToolsCache && Date.now() - fplToolsCache.at < 60_000) {
+    return fplToolsCache.data;
+  }
+
+  const [bootstrap, fixtures] = await Promise.all([
+    fetchJson<{
+      events: GwMeta[];
+      teams: { id: number; name: string; short_name: string }[];
+      elements: {
+        id: number;
+        web_name: string;
+        photo: string;
+        team: number;
+        now_cost: number;
+        cost_change_event: number;
+        transfers_in_event: number;
+        transfers_out_event: number;
+        selected_by_percent: string;
+      }[];
+    }>("https://fantasy.premierleague.com/api/bootstrap-static/"),
+    fetchJson<
+      {
+        event: number | null;
+        team_h: number;
+        team_a: number;
+        team_h_difficulty: number;
+        team_a_difficulty: number;
+      }[]
+    >("https://fantasy.premierleague.com/api/fixtures/"),
+  ]);
+
+  const currentEvent =
+    bootstrap.events.find((event) => event.is_current) ??
+    [...bootstrap.events].reverse().find((event) => event.finished);
+  const nextEvent =
+    bootstrap.events.find((event) => event.is_next) ??
+    bootstrap.events.find((event) => event.id > (currentEvent?.id ?? 0));
+  const firstFdrEvent = nextEvent?.id ?? currentEvent?.id ?? 1;
+  const fdrGameweeks = bootstrap.events
+    .filter((event) => event.id >= firstFdrEvent)
+    .slice(0, 6)
+    .map((event) => event.id);
+  const teamById = new Map(bootstrap.teams.map((team) => [team.id, team]));
+  const marketPlayers: MarketPlayer[] = bootstrap.elements.map((player) => {
+    const team = teamById.get(player.team);
+    return {
+      id: player.id,
+      name: player.web_name,
+      teamId: player.team,
+      photo: player.photo,
+      team: team?.name ?? "—",
+      teamShort: team?.short_name ?? "—",
+      price: player.now_cost / 10,
+      priceChange: player.cost_change_event / 10,
+      selectedBy: Number(player.selected_by_percent) || 0,
+      transfersIn: player.transfers_in_event,
+      transfersOut: player.transfers_out_event,
+    };
+  });
+  const teamPlayers = new Map<number, MarketPlayer[]>();
+  for (const player of [...marketPlayers].sort((a, b) => b.selectedBy - a.selectedBy)) {
+    const players = teamPlayers.get(player.teamId) ?? [];
+    if (players.length < 3) {
+      players.push(player);
+      teamPlayers.set(player.teamId, players);
+    }
+  }
+
+  const fixtureByTeam = new Map<number, Map<number, FdrFixture[]>>();
+  for (const fixture of fixtures) {
+    if (fixture.event === null || !fdrGameweeks.includes(fixture.event)) continue;
+    const homeTeam = teamById.get(fixture.team_h);
+    const awayTeam = teamById.get(fixture.team_a);
+    if (!homeTeam || !awayTeam) continue;
+
+    const homeEvents = fixtureByTeam.get(fixture.team_h) ?? new Map<number, FdrFixture[]>();
+    const homeGames = homeEvents.get(fixture.event) ?? [];
+    homeGames.push({
+      opponent: awayTeam.short_name,
+      home: true,
+      difficulty: fixture.team_h_difficulty,
+    });
+    homeEvents.set(fixture.event, homeGames);
+    fixtureByTeam.set(fixture.team_h, homeEvents);
+
+    const awayEvents = fixtureByTeam.get(fixture.team_a) ?? new Map<number, FdrFixture[]>();
+    const awayGames = awayEvents.get(fixture.event) ?? [];
+    awayGames.push({
+      opponent: homeTeam.short_name,
+      home: false,
+      difficulty: fixture.team_a_difficulty,
+    });
+    awayEvents.set(fixture.event, awayGames);
+    fixtureByTeam.set(fixture.team_a, awayEvents);
+  }
+
+  const fdrTeams: FdrTeam[] = bootstrap.teams.map((team) => {
+    const teamFixtures = fixtureByTeam.get(team.id);
+    const gameweekFixtures = fdrGameweeks.map((gameweek) => teamFixtures?.get(gameweek) ?? []);
+    const allFixtures = gameweekFixtures.flat();
+    return {
+      id: team.id,
+      name: team.name,
+      shortName: team.short_name,
+      averageDifficulty: allFixtures.length
+        ? allFixtures.reduce((total, fixture) => total + fixture.difficulty, 0) / allFixtures.length
+        : null,
+      players: (teamPlayers.get(team.id) ?? []).map(({ id, name }) => ({ id, name })),
+      fixtures: gameweekFixtures,
+    };
+  });
+
+  const data: FplToolsBundle = {
+    updatedAt: new Date().toISOString(),
+    gameweek: currentEvent?.id ?? null,
+    fdrGameweeks,
+    risers: marketPlayers
+      .filter((player) => player.priceChange > 0)
+      .sort((a, b) => b.priceChange - a.priceChange || b.transfersIn - a.transfersIn),
+    fallers: marketPlayers
+      .filter((player) => player.priceChange < 0)
+      .sort((a, b) => a.priceChange - b.priceChange || b.transfersOut - a.transfersOut),
+    transfersIn: [...marketPlayers]
+      .filter((player) => player.transfersIn > 0)
+      .sort((a, b) => b.transfersIn - a.transfersIn)
+      .slice(0, 10),
+    transfersOut: [...marketPlayers]
+      .filter((player) => player.transfersOut > 0)
+      .sort((a, b) => b.transfersOut - a.transfersOut)
+      .slice(0, 10),
+    fdrTeams,
+  };
+  fplToolsCache = { at: Date.now(), data };
+  return data;
+});

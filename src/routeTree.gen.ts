@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as FplToolsRouteImport } from './routes/fpl-tools'
 import { Route as GwSummaryRouteImport } from './routes/gw-summary'
 import { Route as LiveRouteImport } from './routes/live'
 import { Route as RulesRouteImport } from './routes/rules'
@@ -20,6 +21,11 @@ import { Route as TeamEntryIdRouteImport } from './routes/team.$entryId'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FplToolsRoute = FplToolsRouteImport.update({
+  id: '/fpl-tools',
+  path: '/fpl-tools',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GwSummaryRoute = GwSummaryRouteImport.update({
@@ -55,6 +61,7 @@ const TeamEntryIdRoute = TeamEntryIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/fpl-tools': typeof FplToolsRoute
   '/gw-summary': typeof GwSummaryRoute
   '/live': typeof LiveRoute
   '/rules': typeof RulesRoute
@@ -64,6 +71,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/fpl-tools': typeof FplToolsRoute
   '/gw-summary': typeof GwSummaryRoute
   '/live': typeof LiveRoute
   '/rules': typeof RulesRoute
@@ -74,6 +82,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/fpl-tools': typeof FplToolsRoute
   '/gw-summary': typeof GwSummaryRoute
   '/live': typeof LiveRoute
   '/rules': typeof RulesRoute
@@ -85,6 +94,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/fpl-tools'
     | '/gw-summary'
     | '/live'
     | '/rules'
@@ -94,6 +104,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/fpl-tools'
     | '/gw-summary'
     | '/live'
     | '/rules'
@@ -103,6 +114,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/fpl-tools'
     | '/gw-summary'
     | '/live'
     | '/rules'
@@ -113,6 +125,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  FplToolsRoute: typeof FplToolsRoute
   GwSummaryRoute: typeof GwSummaryRoute
   LiveRoute: typeof LiveRoute
   RulesRoute: typeof RulesRoute
@@ -128,6 +141,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fpl-tools': {
+      id: '/fpl-tools'
+      path: '/fpl-tools'
+      fullPath: '/fpl-tools'
+      preLoaderRoute: typeof FplToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gw-summary': {
@@ -177,6 +197,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  FplToolsRoute: FplToolsRoute,
   GwSummaryRoute: GwSummaryRoute,
   LiveRoute: LiveRoute,
   RulesRoute: RulesRoute,

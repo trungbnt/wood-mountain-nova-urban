@@ -1,0 +1,193 @@
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { getPlayerProfile } from "@/lib/fpl";
+import { PlayerPhoto } from "@/components/player-photo";
+
+type PlayerProfile = Awaited<ReturnType<typeof getPlayerProfile>>;
+
+const availabilityLabels: Record<string, string> = {
+  a: "Sẵn sàng",
+  d: "Nghi vấn",
+  i: "Chấn thương",
+  s: "Treo giò",
+  u: "Không sẵn sàng",
+  n: "Không có trong đội",
+};
+
+export function PlayerProfileDialog({
+  playerId,
+  onClose,
+}: {
+  playerId: number | null;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [profile, setProfile] = useState<PlayerProfile | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (playerId !== null && !dialog.open) dialog.showModal();
+    if (playerId === null && dialog.open) dialog.close();
+  }, [playerId]);
+
+  useEffect(() => {
+    if (playerId === null) {
+      setProfile(null);
+      setError(null);
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    setError(null);
+    setProfile(null);
+
+    void getPlayerProfile({ data: { playerId } })
+      .then((data) => {
+        if (active) setProfile(data);
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : "Không tải được dữ liệu cầu thủ.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [playerId]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="player-profile-dialog"
+      aria-label={profile ? `Hồ sơ cầu thủ ${profile.name}` : "Hồ sơ cầu thủ"}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="player-profile-shell">
+        <div className="player-profile-toolbar">
+          <span>Hồ sơ cầu thủ</span>
+          <button type="button" className="player-profile-close" aria-label="Đóng" onClick={onClose}>
+            <X aria-hidden="true" />
+          </button>
+        </div>
+
+        {loading ? <p className="player-profile-state" role="status">Đang tải thống kê FPL…</p> : null}
+        {error ? <p className="player-profile-state error" role="alert">{error}</p> : null}
+
+        {profile ? (
+          <>
+            <section className="player-profile-hero">
+              <PlayerPhoto
+                photo={profile.photo}
+                name={profile.name}
+                className="player-profile-photo"
+                loading="eager"
+              />
+              <div className="player-profile-heading">
+                <p>{profile.team} · {profile.position}</p>
+                <h2 id="player-profile-title">{profile.name}</h2>
+                <span>£{profile.price.toFixed(1)}m · Sở hữu {profile.selectedBy.toFixed(1)}%</span>
+                {profile.news ? <small>{profile.news}</small> : null}
+              </div>
+              <div className={`player-profile-status ${profile.status === "a" ? "available" : ""}`}>
+                {availabilityLabels[profile.status] ?? "Chưa rõ"}
+              </div>
+            </section>
+
+            <section className="player-profile-card" aria-label="Thống kê mùa hiện tại">
+              <div className="player-profile-stats">
+                <Metric label="Điểm / trận" value={profile.stats.pointsPerGame.toFixed(2)} />
+                <Metric label="xGI / 90" value={profile.stats.xGIper90.toFixed(2)} />
+                <Metric label="Số trận" value={String(profile.stats.appearances)} />
+                <Metric label="Bàn thắng" value={String(profile.stats.goals)} />
+                <Metric label="Kiến tạo" value={String(profile.stats.assists)} />
+                <Metric label="Số phút" value={profile.stats.minutes.toLocaleString("vi-VN")} />
+                <Metric label="xG" value={profile.stats.xG.toFixed(2)} />
+                <Metric label="xA" value={profile.stats.xA.toFixed(2)} />
+                <Metric label="xGI" value={profile.stats.xGI.toFixed(2)} />
+              </div>
+              <div className="player-profile-extra">
+                <span>{profile.stats.points} điểm mùa</span>
+                <span>{profile.stats.cleanSheets} trận sạch lưới</span>
+                <span>{profile.stats.bonus} bonus</span>
+                <span>Form {profile.form.toFixed(1)}</span>
+              </div>
+            </section>
+
+            <section className="player-profile-section">
+              <div className="player-profile-section-heading">
+                <div>
+                  <h3>Đối đầu từng đội</h3>
+                  <p>Điểm trung bình mỗi lần ra sân · mùa hiện tại</p>
+                </div>
+                <span>{profile.opponents.length} đội</span>
+              </div>
+              {profile.opponents.length ? (
+                <div className="player-opponent-grid">
+                  {profile.opponents.map((opponent) => (
+                    <article
+                      key={opponent.name}
+                      className={`player-opponent-card ${opponent.pointsPerApp >= profile.stats.pointsPerGame ? "above" : "below"}`}
+                    >
+                      <strong>{opponent.name}</strong>
+                      <b>{opponent.pointsPerApp >= 0 ? "+" : ""}{opponent.pointsPerApp.toFixed(2)}</b>
+                      <span>{opponent.appearances} trận · {opponent.points} điểm</span>
+                      <small>{opponent.goals} bàn · {opponent.assists} kiến tạo</small>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="player-profile-empty">Chưa có lần ra sân nào trong mùa này.</p>
+              )}
+            </section>
+
+            <section className="player-profile-section">
+              <div className="player-profile-section-heading">
+                <div>
+                  <h3>6 vòng gần nhất</h3>
+                  <p>Điểm, phút thi đấu và đóng góp tấn công</p>
+                </div>
+              </div>
+              {profile.recent.length ? (
+                <div className="player-recent-list">
+                  {profile.recent.map((match) => (
+                    <div className="player-recent-row" key={`${match.gameweek}-${match.opponent}`}>
+                      <strong>GW{match.gameweek}</strong>
+                      <span>{match.home ? "vs" : "@"} {match.opponent}</span>
+                      <small>{match.minutes}′ · {match.goals} bàn · {match.assists} kiến tạo</small>
+                      <b>{match.points}</b>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="player-profile-empty">Chưa có dữ liệu thi đấu.</p>
+              )}
+            </section>
+          </>
+        ) : null}
+      </div>
+    </dialog>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="player-profile-metric">
+      <strong>{value}</strong>
+      <span>{label}</span>
+    </div>
+  );
+}

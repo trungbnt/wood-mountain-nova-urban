@@ -1256,3 +1256,1097 @@
     font-size: 1.15rem;
   }
 }
+
+.live-player {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  text-align: inherit;
+  transition: opacity 160ms ease;
+}
+
+.live-player:hover {
+  opacity: 0.78;
+}
+
+.live-player:focus-visible,
+.team-player-button:focus-visible,
+.team-bench-player:focus-visible,
+.player-profile-close:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.team-player-item {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+}
+
+.team-player-button {
+  display: flex;
+  width: 100%;
+  min-height: 4.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  background: transparent;
+  color: var(--color-ink);
+  text-align: left;
+}
+
+.team-player-button:hover,
+.team-bench-player:hover {
+  background: var(--color-surface-hover);
+}
+
+.team-player-photo {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--color-bg);
+  object-fit: cover;
+}
+
+.team-player-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+
+.team-player-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-player-copy small,
+.team-player-multiplier {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.team-player-multiplier {
+  margin-left: auto;
+}
+
+.team-bench-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.team-bench-player {
+  min-height: 2.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  padding: 0.55rem 0.85rem;
+  font-size: 0.85rem;
+}
+
+.player-profile-dialog {
+  width: min(52rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(90dvh, 58rem);
+  overflow-y: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  padding: 0;
+  box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 55%);
+}
+
+.player-profile-dialog::backdrop {
+  background: rgb(0 0 0 / 72%);
+  backdrop-filter: blur(4px);
+}
+
+.player-profile-shell {
+  padding: 1.25rem;
+}
+
+.player-profile-toolbar {
+  position: sticky;
+  z-index: 1;
+  top: -1.25rem;
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: -1.25rem -1.25rem 1rem;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-bg);
+  padding: 0.5rem 1.25rem;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.player-profile-close {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.player-profile-close svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.player-profile-hero {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.player-profile-photo {
+  width: 5rem;
+  height: 5rem;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  object-fit: cover;
+}
+
+.player-profile-heading {
+  min-width: 0;
+}
+
+.player-profile-heading p,
+.player-profile-heading span,
+.player-profile-heading small {
+  display: block;
+  color: var(--color-muted);
+}
+
+.player-profile-heading p {
+  margin-bottom: 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.player-profile-heading h2 {
+  overflow: hidden;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+  line-height: 1.05;
+  text-overflow: ellipsis;
+}
+
+.player-profile-heading span,
+.player-profile-heading small {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+}
+
+.player-profile-heading small {
+  color: var(--color-accent);
+  line-height: 1.4;
+}
+
+.player-profile-status {
+  align-self: start;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  padding: 0.4rem 0.65rem;
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.player-profile-status.available {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.player-profile-card,
+.player-profile-section {
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  padding: 1rem;
+}
+
+.player-profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 0.75rem;
+}
+
+.player-profile-metric {
+  min-width: 0;
+}
+
+.player-profile-metric strong {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+}
+
+.player-profile-metric span {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.player-profile-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 0.75rem;
+}
+
+.player-profile-extra span {
+  border-radius: 999px;
+  background: var(--color-bg);
+  padding: 0.35rem 0.55rem;
+  color: var(--color-muted);
+  font-size: 0.68rem;
+}
+
+.player-profile-section {
+  margin-top: 1rem;
+}
+
+.player-profile-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.8rem;
+}
+
+.player-profile-section-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.player-profile-section-heading p {
+  margin-top: 0.2rem;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+}
+
+.player-profile-section-heading > span {
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.player-opponent-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.player-opponent-card {
+  display: grid;
+  min-width: 0;
+  min-height: 6rem;
+  align-content: center;
+  justify-items: center;
+  gap: 0.2rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: var(--color-bg);
+  padding: 0.45rem 0.25rem;
+  text-align: center;
+}
+
+.player-opponent-card.above {
+  border-color: var(--color-primary);
+}
+
+.player-opponent-card.below {
+  border-color: var(--color-accent);
+}
+
+.player-opponent-card strong {
+  color: var(--color-muted);
+  font-size: 0.7rem;
+}
+
+.player-opponent-card b {
+  color: var(--color-primary);
+  font-size: 1.05rem;
+}
+
+.player-opponent-card.below b {
+  color: var(--color-accent);
+}
+
+.player-opponent-card span,
+.player-opponent-card small {
+  color: var(--color-muted);
+  font-size: 0.58rem;
+}
+
+.player-recent-list {
+  display: grid;
+}
+
+.player-recent-row {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(4rem, 1fr) minmax(8rem, 1.3fr) 2rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  border-top: 1px solid var(--color-line);
+  font-size: 0.75rem;
+}
+
+.player-recent-row > span,
+.player-recent-row > small {
+  overflow: hidden;
+  color: var(--color-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-recent-row > b {
+  color: var(--color-primary);
+  text-align: right;
+}
+
+.player-profile-state,
+.player-profile-empty {
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  padding: 1rem;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.player-profile-state.error {
+  color: var(--color-accent);
+}
+
+@media (max-width: 600px) {
+  .player-profile-dialog {
+    width: 100%;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+  }
+
+  .player-profile-shell {
+    padding: 1rem;
+  }
+
+  .player-profile-toolbar {
+    top: -1rem;
+    margin: -1rem -1rem 0.85rem;
+    padding: 0.4rem 1rem;
+  }
+
+  .player-profile-hero {
+    grid-template-columns: 4rem minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .player-profile-photo {
+    width: 4rem;
+    height: 4rem;
+  }
+
+  .player-profile-status {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: -0.5rem;
+  }
+
+  .player-profile-card,
+  .player-profile-section {
+    padding: 0.75rem;
+  }
+
+  .player-profile-stats {
+    gap: 0.85rem 0.5rem;
+  }
+
+  .player-profile-metric strong {
+    font-size: 1.2rem;
+  }
+
+  .player-opponent-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .player-recent-row {
+    grid-template-columns: 2.8rem minmax(3.5rem, 0.8fr) minmax(6rem, 1.2fr) 1.5rem;
+    gap: 0.3rem;
+    font-size: 0.68rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-player {
+    transition: none;
+  }
+}
+
+.fpl-tools-page {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.fpl-tools-page > section {
+  min-width: 0;
+}
+
+.fpl-tools-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.fpl-tools-kicker {
+  color: var(--color-primary);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.fpl-tools-heading h1 {
+  margin-top: 0.25rem;
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 7vw, 4rem);
+  line-height: 1;
+}
+
+.fpl-tools-heading p:last-child {
+  max-width: 42rem;
+  margin-top: 0.6rem;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.fpl-tool-tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 0.35rem;
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  padding: 0.3rem;
+}
+
+.fpl-tool-tab {
+  min-height: 2.75rem;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  padding: 0.55rem 1rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.fpl-tool-tab.selected {
+  background: var(--color-primary);
+  color: var(--color-primary-fg);
+}
+
+.fpl-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.25rem 0 1rem;
+}
+
+.fpl-panel-heading h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  line-height: 1.1;
+}
+
+.fpl-panel-heading h2 span {
+  color: var(--color-primary);
+}
+
+.fpl-panel-heading p {
+  margin-top: 0.35rem;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.fpl-panel-tag {
+  flex: 0 0 auto;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  padding: 0.5rem 0.7rem;
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.market-columns,
+.transfer-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.market-column + .market-column,
+.transfer-column + .transfer-column {
+  border-left: 1px solid var(--color-line);
+}
+
+.market-column h3,
+.transfer-column h3 {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.riser-column h3 {
+  box-shadow: inset 0 3px var(--color-primary);
+}
+
+.faller-column h3 {
+  box-shadow: inset 0 3px var(--color-accent);
+}
+
+.market-player-row {
+  display: grid;
+  width: 100%;
+  min-height: 4.7rem;
+  grid-template-columns: 2.25rem 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-ink);
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  transition: background 150ms ease;
+}
+
+.market-player-row:hover,
+.transfer-player-row:hover {
+  background: var(--color-surface-hover);
+}
+
+.market-player-row:last-child {
+  border-bottom: 0;
+}
+
+.market-movement,
+.transfer-direction-icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.market-movement svg,
+.transfer-direction-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.riser-column .market-movement,
+.transfer-in .transfer-direction-icon {
+  background: var(--color-primary);
+  color: var(--color-primary-fg);
+}
+
+.faller-column .market-movement,
+.transfer-out .transfer-direction-icon {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+.market-player-photo {
+  width: 2rem;
+  height: 2.5rem;
+  overflow: hidden;
+  background: var(--color-bg);
+  object-fit: cover;
+  object-position: center top;
+}
+
+.market-player-info {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+  text-align: center;
+}
+
+.market-player-info strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+
+.market-player-info small {
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.market-player-info > span {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.market-price-delta {
+  color: var(--color-primary);
+  font-size: 0.67rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.faller-column .market-price-delta {
+  color: var(--color-accent);
+}
+
+.fdr-sort-button {
+  display: flex;
+  min-height: 2.75rem;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.8rem;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.fdr-sort-button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.fdr-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+}
+
+.fdr-legend-chip {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border-radius: 0.35rem;
+  font-weight: 800;
+}
+
+.fdr-table-scroll {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+}
+
+.fdr-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: center;
+  font-size: 0.78rem;
+}
+
+.fdr-table th,
+.fdr-table td {
+  border-right: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.fdr-table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  height: 2.75rem;
+  background: var(--color-bg);
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.fdr-table th:first-child {
+  width: 10rem;
+}
+
+.fdr-table th:nth-child(2) {
+  width: 12rem;
+}
+
+.fdr-table th:not(:first-child):not(:nth-child(2)),
+.fdr-table td:not(:first-child):not(:nth-child(2)) {
+  min-width: 4.5rem;
+}
+
+.fdr-table tr:last-child th,
+.fdr-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.fdr-table th:last-child,
+.fdr-table td:last-child {
+  border-right: 0;
+}
+
+.fdr-team-cell {
+  background: var(--color-bg);
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+}
+
+.fdr-team-badge {
+  display: inline-grid;
+  min-width: 2.5rem;
+  height: 1.7rem;
+  place-items: center;
+  border-radius: 0.4rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.65rem;
+  font-weight: 900;
+}
+
+.fdr-team-name {
+  display: inline-block;
+  margin-left: 0.4rem;
+  font-size: 0.72rem;
+}
+
+.fdr-team-cell small {
+  display: block;
+  margin: 0.3rem 0 0 0.1rem;
+  color: var(--color-muted);
+  font-size: 0.58rem;
+}
+
+.fdr-player-cell {
+  padding: 0.35rem;
+}
+
+.fdr-player-cell button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  padding: 0.2rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7rem;
+}
+
+.fdr-player-cell button:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.fdr-no-players {
+  color: var(--color-muted);
+}
+
+.fdr-fixture-cell {
+  padding: 0.35rem 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.fdr-fixture-cell span {
+  display: block;
+  padding: 0.15rem 0;
+}
+
+.fdr-no-fixture {
+  background: var(--color-bg);
+  color: var(--color-muted);
+}
+
+.fdr-rating-1 {
+  background: color-mix(in srgb, var(--color-primary) 35%, var(--color-surface));
+  color: var(--color-ink);
+}
+
+.fdr-rating-2 {
+  background: color-mix(in srgb, var(--color-primary) 20%, var(--color-surface));
+  color: var(--color-ink);
+}
+
+.fdr-rating-3 {
+  background: var(--color-surface-hover);
+  color: var(--color-ink);
+}
+
+.fdr-rating-4 {
+  background: color-mix(in srgb, var(--color-gold) 25%, var(--color-surface));
+  color: var(--color-ink);
+}
+
+.fdr-rating-5 {
+  background: color-mix(in srgb, var(--color-accent) 40%, var(--color-surface));
+  color: var(--color-ink);
+}
+
+.transfer-column h3 {
+  justify-content: flex-start;
+  gap: 0.6rem;
+  padding: 0 0.85rem;
+  text-transform: capitalize;
+}
+
+.transfer-player-row {
+  display: grid;
+  width: 100%;
+  min-height: 4.4rem;
+  grid-template-columns: 1.5rem 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  border-bottom: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-ink);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  transition: background 150ms ease;
+}
+
+.transfer-player-row:last-child {
+  border-bottom: 0;
+}
+
+.transfer-rank {
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.transfer-player-photo {
+  width: 2rem;
+  height: 2.5rem;
+  overflow: hidden;
+  background: var(--color-bg);
+  object-fit: cover;
+  object-position: center top;
+}
+
+.transfer-player-info {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+
+.transfer-player-info strong,
+.transfer-player-info small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-player-info strong {
+  font-size: 0.82rem;
+}
+
+.transfer-player-info small {
+  color: var(--color-muted);
+  font-size: 0.67rem;
+}
+
+.transfer-player-row > b {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+}
+
+.transfer-in .transfer-player-row > b {
+  color: var(--color-primary);
+}
+
+.transfer-out .transfer-player-row > b {
+  color: var(--color-accent);
+}
+
+.fpl-empty {
+  padding: 1rem;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.market-empty {
+  min-height: 6rem;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .fpl-tool-tabs {
+    width: 100%;
+  }
+
+  .fpl-tool-tab {
+    flex: 1 0 auto;
+    padding-right: 0.75rem;
+    padding-left: 0.75rem;
+    font-size: 0.72rem;
+  }
+
+  .market-player-row {
+    grid-template-columns: 1.8rem minmax(0, 1fr) auto;
+    gap: 0.35rem;
+    padding: 0.45rem;
+  }
+
+  .market-player-photo {
+    display: none;
+  }
+
+  .market-player-info strong {
+    font-size: 0.72rem;
+  }
+
+  .market-player-info small {
+    font-size: 0.62rem;
+  }
+
+  .market-player-info > span {
+    font-size: 0.9rem;
+  }
+
+  .market-movement {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+
+  .market-price-delta {
+    font-size: 0.6rem;
+  }
+
+  .fpl-panel-heading {
+    align-items: flex-start;
+  }
+
+  .fdr-sort-button {
+    min-height: 2.5rem;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.68rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .fpl-tools-page {
+    gap: 1rem;
+  }
+
+  .fpl-tools-heading p:last-child {
+    font-size: 0.82rem;
+  }
+
+  .fpl-tool-tabs {
+    gap: 0.15rem;
+    padding: 0.25rem;
+  }
+
+  .fpl-tool-tab {
+    padding-right: 0.55rem;
+    padding-left: 0.55rem;
+    font-size: 0.66rem;
+  }
+
+  .market-columns {
+    border-radius: 1rem;
+  }
+
+  .market-column h3 {
+    min-height: 2.6rem;
+    font-size: 0.76rem;
+  }
+
+  .market-player-row {
+    min-height: 4.4rem;
+  }
+
+  .market-price-delta {
+    display: none;
+  }
+
+  .fpl-panel-tag {
+    display: none;
+  }
+
+  .transfer-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .transfer-column + .transfer-column {
+    border-top: 1px solid var(--color-line);
+    border-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fpl-tool-tab,
+  .market-player-row,
+  .transfer-player-row {
+    transition: none;
+  }
+}

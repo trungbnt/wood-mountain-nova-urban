@@ -1,6 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { getLeague, getTeam } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
+import { PlayerPhoto } from "@/components/player-photo";
+import { PlayerProfileDialog } from "@/components/player-profile-dialog";
 
 export const Route = createFileRoute("/team/$entryId")({
   loader: async ({ params }) => {
@@ -24,6 +27,7 @@ const POS = ["", "Thủ môn", "Hậu vệ", "Tiền vệ", "Tiền đạo"];
 
 function TeamPage() {
   const { league, team } = Route.useLoaderData();
+  const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const row = league.standings.find((s) => s.entry === team.entry.id);
   const recent = [...team.history].slice(-6).reverse();
   const xi = team.picks.filter((p) => p.position <= 11);
@@ -51,25 +55,47 @@ function TeamPage() {
           {xi.map((p) => {
             const el = team.players[p.element];
             return (
-              <li key={p.element} className="flex items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3">
-                <div>
-                  <div className="font-semibold">
-                    {el?.web_name ?? `#${p.element}`}
-                    {p.is_captain ? " (C)" : p.is_vice_captain ? " (V)" : ""}
-                  </div>
-                  <div className="text-xs text-muted">{POS[el?.element_type ?? 0]}</div>
-                </div>
-                <span className="text-xs text-muted">x{p.multiplier}</span>
+              <li key={p.element} className="team-player-item">
+                <button
+                  type="button"
+                  className="team-player-button"
+                  aria-label={`Xem thống kê ${el?.web_name ?? `cầu thủ ${p.element}`}`}
+                  onClick={() => setSelectedPlayerId(p.element)}
+                >
+                  <PlayerPhoto
+                    photo={el?.photo}
+                    name={el?.web_name ?? `Cầu thủ ${p.element}`}
+                    className="team-player-photo"
+                  />
+                  <span className="team-player-copy">
+                    <strong>
+                      {el?.web_name ?? `#${p.element}`}
+                      {p.is_captain ? " (C)" : p.is_vice_captain ? " (V)" : ""}
+                    </strong>
+                    <small>{POS[el?.element_type ?? 0]}</small>
+                  </span>
+                  <span className="team-player-multiplier">x{p.multiplier}</span>
+                </button>
               </li>
             );
           })}
         </ul>
         <p className="mt-3 text-xs uppercase tracking-wide text-muted">Dự bị</p>
-        <p className="mt-1 text-sm">
-          {bench
-            .map((p) => team.players[p.element]?.web_name ?? String(p.element))
-            .join(" · ")}
-        </p>
+        <div className="team-bench-list">
+          {bench.map((p) => {
+            const el = team.players[p.element];
+            return (
+              <button
+                type="button"
+                key={p.element}
+                className="team-bench-player"
+                onClick={() => setSelectedPlayerId(p.element)}
+              >
+                {el?.web_name ?? String(p.element)}
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       <section className="mt-6">
@@ -99,6 +125,10 @@ function TeamPage() {
           </table>
         </div>
       </section>
+      <PlayerProfileDialog
+        playerId={selectedPlayerId}
+        onClose={() => setSelectedPlayerId(null)}
+      />
     </Shell>
   );
 }
