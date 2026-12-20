@@ -1,25 +1,50 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Search } from "lucide-react";
 import { useState } from "react";
 import { PlayerPhoto } from "@/components/player-photo";
 import { PlayerProfileDialog } from "@/components/player-profile-dialog";
 import { Shell } from "@/components/shell";
-import { getFplTools, type FdrTeam, type MarketPlayer } from "@/lib/fpl";
+import {
+  getFplTools,
+  type ExpectedLeagueTeam,
+  type ExpectedPlayer,
+  type FdrTeam,
+  type MarketPlayer,
+} from "@/lib/fpl";
 
 export const Route = createFileRoute("/fpl-tools")({
   loader: () => getFplTools(),
   component: FplToolsPage,
 });
 
-type ToolTab = "prices" | "fdr" | "transfers";
+type ToolTab = "prices" | "fdr" | "expected" | "transfers";
+type ExpectedPointRow = {
+  key: string;
+  playerId?: number;
+  name: string;
+  detail: string;
+  values: number[];
+};
 
 function FplToolsPage() {
   const data = Route.useLoaderData();
   const [tab, setTab] = useState<ToolTab>("prices");
   const [sortEasyFirst, setSortEasyFirst] = useState(true);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  const [horizon, setHorizon] = useState(Math.min(6, data.fdrGameweeks.length) || 1);
 
-  const fdrTeams = [...data.fdrTeams].sort((a, b) => {
+  const fdrTeams = data.fdrTeams.map((team) => {
+    const fixtures = team.fixtures.slice(0, horizon);
+    const scheduledFixtures = fixtures.flat();
+    return {
+      ...team,
+      fixtures,
+      averageDifficulty: scheduledFixtures.length
+        ? scheduledFixtures.reduce((total, fixture) => total + fixture.difficulty, 0) /
+          scheduledFixtures.length
+        : null,
+    };
+  }).sort((a, b) => {
     if (a.averageDifficulty === null) return 1;
     if (b.averageDifficulty === null) return -1;
     return sortEasyFirst
@@ -44,6 +69,9 @@ function FplToolsPage() {
           </ToolTabButton>
           <ToolTabButton id="fdr" selected={tab === "fdr"} onSelect={setTab}>
             FDR Table
+          </ToolTabButton>
+          <ToolTabButton id="expected" selected={tab === "expected"} onSelect={setTab}>
+            Expected Points
           </ToolTabButton>
           <ToolTabButton id="transfers" selected={tab === "transfers"} onSelect={setTab}>
             Top GW Transfers
@@ -78,19 +106,26 @@ function FplToolsPage() {
 
         {tab === "fdr" ? (
           <section id="fpl-panel-fdr" role="tabpanel" aria-label="FDR Table">
-            <div className="fpl-panel-heading">
+            <div className="fpl-panel-heading fdr-panel-heading">
               <div>
                 <h2>Fixture Difficulty Rating</h2>
-                <p>Lịch {data.fdrGameweeks.length ? `GW${data.fdrGameweeks[0]}–GW${data.fdrGameweeks[data.fdrGameweeks.length - 1]}` : "sắp tới"} · cầu thủ nổi bật theo tỉ lệ sở hữu</p>
+                <p>Lịch {data.fdrGameweeks.length ? `GW${data.fdrGameweeks[0]}–GW${data.fdrGameweeks[horizon - 1]}` : "sắp tới"} · độ khó trung bình theo khoảng đã chọn</p>
               </div>
-              <button
-                type="button"
-                className="fdr-sort-button"
-                onClick={() => setSortEasyFirst((current) => !current)}
-              >
-                <ArrowUpDown aria-hidden="true" />
-                <span>{sortEasyFirst ? "Dễ nhất trước" : "Khó nhất trước"}</span>
-              </button>
+              <div className="fpl-panel-controls">
+                <GameweekHorizonSelector
+                  value={horizon}
+                  available={data.fdrGameweeks.length}
+                  onChange={setHorizon}
+                />
+                <button
+                  type="button"
+                  className="fdr-sort-button"
+                  onClick={() => setSortEasyFirst((current) => !current)}
+                >
+                  <ArrowUpDown aria-hidden="true" />
+                  <span>{sortEasyFirst ? "Dễ nhất trước" : "Khó nhất trước"}</span>
+                </button>
+              </div>
             </div>
             <div className="fdr-legend" aria-label="Thang độ khó">
               <span>Dễ</span>
@@ -106,7 +141,7 @@ function FplToolsPage() {
                     <tr>
                       <th scope="col">Team</th>
                       <th scope="col">Players</th>
-                      {data.fdrGameweeks.map((gameweek) => (
+                      {data.fdrGameweeks.slice(0, horizon).map((gameweek) => (
                         <th scope="col" key={gameweek}>GW {gameweek}</th>
                       ))}
                     </tr>
@@ -126,6 +161,18 @@ function FplToolsPage() {
               <p className="fpl-empty">Chưa có lịch thi đấu sắp tới từ FPL.</p>
             )}
           </section>
+        ) : null}
+
+        {tab === "expected" ? (
+          <ExpectedPointsPanel
+            gameweeks={data.fdrGameweeks.slice(0, horizon)}
+            horizon={horizon}
+            available={data.fdrGameweeks.length}
+            onHorizonChange={setHorizon}
+            players={data.expectedPlayers}
+            teams={data.expectedLeagueTeams}
+            onSelectPlayer={setSelectedPlayerId}
+          />
         ) : null}
 
         {tab === "transfers" ? (
@@ -185,6 +232,222 @@ function ToolTabButton({
     >
       {children}
     </button>
+  );
+}
+
+function GameweekHorizonSelector({
+  value,
+  available,
+  onChange,
+}: {
+  value: number;
+  available: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="gameweek-horizon-selector" role="group" aria-label="Số vòng đấu hiển thị">
+      <span>Số vòng</span>
+      <div className="gameweek-horizon-options">
+        {Array.from({ length: 10 }, (_, index) => index + 1).map((count) => (
+          <button
+            type="button"
+            key={count}
+            aria-label={`${count} vòng`}
+            aria-pressed={value === count}
+            disabled={count > available}
+            className={value === count ? "selected" : ""}
+            onClick={() => onChange(count)}
+          >
+            {count}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ExpectedPointsPanel({
+  gameweeks,
+  horizon,
+  available,
+  onHorizonChange,
+  players,
+  teams,
+  onSelectPlayer,
+}: {
+  gameweeks: number[];
+  horizon: number;
+  available: number;
+  onHorizonChange: (value: number) => void;
+  players: ExpectedPlayer[];
+  teams: ExpectedLeagueTeam[];
+  onSelectPlayer: (id: number) => void;
+}) {
+  const [view, setView] = useState<"players" | "teams">("players");
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLocaleLowerCase("vi");
+  const matchingPlayers = players
+    .filter((player) =>
+      `${player.name} ${player.teamShort} ${player.position}`.toLocaleLowerCase("vi").includes(query),
+    )
+    .sort(
+      (a, b) =>
+        b.expectedPoints.slice(0, gameweeks.length).reduce((sum, point) => sum + point, 0) -
+        a.expectedPoints.slice(0, gameweeks.length).reduce((sum, point) => sum + point, 0),
+    );
+  const playerRows = matchingPlayers.slice(0, 50)
+    .map((player) => ({
+      key: String(player.id),
+      playerId: player.id,
+      name: player.name,
+      detail: `${player.teamShort} · ${player.position} · £${player.price.toFixed(1)}m`,
+      values: player.expectedPoints,
+    }));
+  const teamRows = teams
+    .slice()
+    .sort(
+      (a, b) =>
+        b.expectedPoints.slice(0, gameweeks.length).reduce((sum, point) => sum + point, 0) -
+        a.expectedPoints.slice(0, gameweeks.length).reduce((sum, point) => sum + point, 0),
+    )
+    .map((team) => ({
+      key: String(team.entry),
+      name: team.name,
+      detail: `${team.manager} · H2H #${team.rank}`,
+      values: team.expectedPoints,
+    }));
+
+  return (
+    <section id="fpl-panel-expected" role="tabpanel" aria-label="Expected Points">
+      <div className="fpl-panel-heading expected-panel-heading">
+        <div>
+          <h2>Expected Points</h2>
+          <p>Dự báo điểm cầu thủ và các đội trong MUSVN Premier League.</p>
+        </div>
+        <GameweekHorizonSelector
+          value={horizon}
+          available={available}
+          onChange={onHorizonChange}
+        />
+      </div>
+      <p className="expected-points-note">
+        Ước tính từ 60% điểm/trận mùa và 40% điểm trung bình 5 GW gần nhất, có điều chỉnh theo FDR và sân nhà.
+        Điểm đội giả định giữ nguyên 11 cầu thủ đá chính và đội trưởng hiện tại; chưa tính chuyển nhượng, chip hay thay đổi đội hình.
+      </p>
+      <div className="expected-view-tabs" role="tablist" aria-label="Loại dự báo">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "players"}
+          className={view === "players" ? "selected" : ""}
+          onClick={() => setView("players")}
+        >
+          Cầu thủ
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "teams"}
+          className={view === "teams" ? "selected" : ""}
+          onClick={() => setView("teams")}
+        >
+          Đội MUSVN ({teams.length})
+        </button>
+      </div>
+      {view === "players" ? (
+        <>
+          <label className="expected-player-search">
+            <Search aria-hidden="true" />
+            <span className="sr-only">Tìm cầu thủ</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              placeholder="Tìm cầu thủ hoặc CLB"
+            />
+            <small>
+              {playerRows.length < matchingPlayers.length
+                ? `Hiển thị ${playerRows.length}/${matchingPlayers.length}`
+                : `${matchingPlayers.length} kết quả`}
+            </small>
+          </label>
+          {gameweeks.length ? (
+            <ExpectedPointsTable
+              gameweeks={gameweeks}
+              rows={playerRows}
+              onSelectPlayer={onSelectPlayer}
+            />
+          ) : (
+            <p className="fpl-empty">Chưa có vòng đấu sắp tới từ FPL.</p>
+          )}
+        </>
+      ) : gameweeks.length ? (
+        <ExpectedPointsTable gameweeks={gameweeks} rows={teamRows} />
+      ) : (
+        <p className="fpl-empty">Chưa có vòng đấu sắp tới từ FPL.</p>
+      )}
+    </section>
+  );
+}
+
+function ExpectedPointsTable({
+  gameweeks,
+  rows,
+  onSelectPlayer,
+}: {
+  gameweeks: number[];
+  rows: ExpectedPointRow[];
+  onSelectPlayer?: (id: number) => void;
+}) {
+  return (
+    <div className="expected-points-table-scroll">
+      <table className="expected-points-table">
+        <thead>
+          <tr>
+            <th scope="col">{onSelectPlayer ? "Cầu thủ" : "Đội MUSVN"}</th>
+            {gameweeks.map((gameweek) => (
+              <th scope="col" key={gameweek}>GW{gameweek}</th>
+            ))}
+            <th scope="col">Tổng</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length ? rows.map((row) => {
+            const playerId = row.playerId;
+            return (
+              <tr key={row.key}>
+                <th scope="row">
+                  {playerId !== undefined && onSelectPlayer ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectPlayer(playerId)}
+                      aria-label={`Xem hồ sơ ${row.name}`}
+                    >
+                      {row.name}
+                    </button>
+                  ) : <strong>{row.name}</strong>}
+                  <small>{row.detail}</small>
+                </th>
+                {gameweeks.map((_, index) => (
+                  <td key={`${row.key}-${index}`}>
+                    {(row.values[index] ?? 0).toFixed(1)}
+                  </td>
+                ))}
+                <td className="expected-points-total">
+                  {row.values.slice(0, gameweeks.length).reduce((sum, point) => sum + point, 0).toFixed(1)}
+                </td>
+              </tr>
+            );
+          }) : (
+            <tr>
+              <td colSpan={gameweeks.length + 2} className="expected-points-empty">
+                Chưa tìm thấy dữ liệu phù hợp.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

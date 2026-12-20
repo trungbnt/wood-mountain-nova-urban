@@ -908,6 +908,24 @@ export type FdrTeam = {
   fixtures: (FdrFixture[])[];
 };
 
+export type ExpectedPlayer = {
+  id: number;
+  name: string;
+  teamShort: string;
+  position: string;
+  price: number;
+  selectedBy: number;
+  expectedPoints: number[];
+};
+
+export type ExpectedLeagueTeam = {
+  entry: number;
+  name: string;
+  manager: string;
+  rank: number;
+  expectedPoints: number[];
+};
+
 export type FplToolsBundle = {
   updatedAt: string;
   gameweek: number | null;
@@ -917,6 +935,8 @@ export type FplToolsBundle = {
   transfersIn: MarketPlayer[];
   transfersOut: MarketPlayer[];
   fdrTeams: FdrTeam[];
+  expectedPlayers: ExpectedPlayer[];
+  expectedLeagueTeams: ExpectedLeagueTeam[];
 };
 
 let fplToolsCache: { at: number; data: FplToolsBundle } | null = null;
@@ -926,7 +946,7 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
     return fplToolsCache.data;
   }
 
-  const [bootstrap, fixtures] = await Promise.all([
+  const [bootstrap, fixtures, league] = await Promise.all([
     fetchJson<{
       events: GwMeta[];
       teams: { id: number; name: string; short_name: string }[];
@@ -935,11 +955,13 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
         web_name: string;
         photo: string;
         team: number;
+        element_type: number;
         now_cost: number;
         cost_change_event: number;
         transfers_in_event: number;
         transfers_out_event: number;
         selected_by_percent: string;
+        points_per_game: string;
       }[];
     }>("https://fantasy.premierleague.com/api/bootstrap-static/"),
     fetchJson<
@@ -951,6 +973,9 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
         team_a_difficulty: number;
       }[]
     >("https://fantasy.premierleague.com/api/fixtures/"),
+    fetchJson<{ standings: { results: Standing[] } }>(
+      `https://fantasy.premierleague.com/api/leagues-h2h/${LEAGUE_ID}/standings/`,
+    ),
   ]);
 
   const currentEvent =
@@ -962,7 +987,7 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
   const firstFdrEvent = nextEvent?.id ?? currentEvent?.id ?? 1;
   const fdrGameweeks = bootstrap.events
     .filter((event) => event.id >= firstFdrEvent)
-    .slice(0, 6)
+    .slice(0, 10)
     .map((event) => event.id);
   const teamById = new Map(bootstrap.teams.map((team) => [team.id, team]));
   const marketPlayers: MarketPlayer[] = bootstrap.elements.map((player) => {
@@ -1034,6 +1059,95 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
     };
   });
 
+  const recentGameweeks = bootstrap.events.filter((event) => event.finished).slice(-5);
+  const recentPointsByPlayer = new Map<number, number>();
+  const recentScores = await Promise.all(
+    recentGameweeks.map((event) =>
+      fetchJson<{ elements: { id: number; stats: { total_points: number } }[] }>(
+        `https://fantasy.premierleague.com/api/event/${event.id}/live/`,
+      ),
+    ),
+  );
+  for (const score of recentScores) {
+    for (const element of score.elements) {
+      recentPointsByPlayer.set(
+        element.id,
+        (recentPointsByPlayer.get(element.id) ?? 0) + element.stats.total_points,
+      );
+    }
+  }
+
+  const positionCodes = ["", "GKP", "DEF", "MID", "FWD"];
+  const expectedPlayers: ExpectedPlayer[] = bootstrap.elements.map((player) => {
+    const seasonPointsPerGame = Number(player.points_per_game) || 0;
+    const recentAverage = recentGameweeks.length
+      ? (recentPointsByPlayer.get(player.id) ?? 0) / recentGameweeks.length
+      : seasonPointsPerGame;
+    const basePoints = seasonPointsPerGame * 0.6 + recentAverage * 0.4;
+    const team = teamById.get(player.team);
+    const teamFixtures = fixtureByTeam.get(player.team);
+
+    return {
+      id: player.id,
+      name: player.web_name,
+      teamShort: team?.short_name ?? "—",
+      position: positionCodes[player.element_type] ?? "—",
+      price: player.now_cost / 10,
+      selectedBy: Number(player.selected_by_percent) || 0,
+      expectedPoints: fdrGameweeks.map((gameweek) => {
+        const upcomingFixtures = teamFixtures?.get(gameweek) ?? [];
+        const expected = upcomingFixtures.reduce(
+          (total, fixture) =>
+            total +
+            basePoints *
+              (1 + (3 - fixture.difficulty) * 0.1) *
+              (fixture.home ? 1.05 : 1),
+          0,
+        );
+        return Number(expected.toFixed(2));
+      }),
+    };
+  });
+
+  const picksEvent =
+    currentEvent?.id ??
+    [...bootstrap.events].reverse().find((event) => event.finished)?.id;
+  const picksByTeam: { standing: Standing; picks: Pick[] }[] = [];
+  if (picksEvent) {
+    const chunkSize = 5;
+    for (let index = 0; index < league.standings.results.length; index += chunkSize) {
+      const chunk = league.standings.results.slice(index, index + chunkSize);
+      const teamPicks = await Promise.all(
+        chunk.map(async (standing) => ({
+          standing,
+          picks: (
+            await fetchJson<{ picks: Pick[] }>(
+              `https://fantasy.premierleague.com/api/entry/${standing.entry}/event/${picksEvent}/picks/`,
+            )
+          ).picks,
+        })),
+      );
+      picksByTeam.push(...teamPicks);
+    }
+  }
+
+  const expectedByPlayerId = new Map(expectedPlayers.map((player) => [player.id, player]));
+  const expectedLeagueTeams: ExpectedLeagueTeam[] = picksByTeam.map(({ standing, picks }) => ({
+    entry: standing.entry,
+    name: standing.entry_name,
+    manager: standing.player_name,
+    rank: standing.rank,
+    expectedPoints: fdrGameweeks.map((_, gameweekIndex) => {
+      const expected = picks.reduce((total, pick) => {
+        if (pick.position > 11) return total;
+        const playerPoints =
+          expectedByPlayerId.get(pick.element)?.expectedPoints[gameweekIndex] ?? 0;
+        return total + playerPoints * (pick.is_captain ? 2 : 1);
+      }, 0);
+      return Number(expected.toFixed(2));
+    }),
+  }));
+
   const data: FplToolsBundle = {
     updatedAt: new Date().toISOString(),
     gameweek: currentEvent?.id ?? null,
@@ -1053,6 +1167,8 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
       .sort((a, b) => b.transfersOut - a.transfersOut)
       .slice(0, 10),
     fdrTeams,
+    expectedPlayers,
+    expectedLeagueTeams,
   };
   fplToolsCache = { at: Date.now(), data };
   return data;
