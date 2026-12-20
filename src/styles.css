@@ -3265,6 +3265,13 @@
   text-align: left;
 }
 
+.expected-points-table thead th small {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.58rem;
+  font-weight: 500;
+}
+
 .expected-points-table tbody th {
   position: sticky;
   left: 0;
@@ -3306,6 +3313,18 @@
 .expected-points-table td {
   min-width: 4rem;
   text-align: right;
+}
+
+.expected-points-table td .expected-point-value {
+  display: block;
+  font-weight: 750;
+}
+
+.expected-points-table td small {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--color-muted);
+  font-size: 0.58rem;
 }
 
 .expected-points-table .expected-points-total {

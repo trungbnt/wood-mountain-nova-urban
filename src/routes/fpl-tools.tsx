@@ -24,6 +24,7 @@ type ExpectedPointRow = {
   name: string;
   detail: string;
   values: number[];
+  minutes?: number[];
 };
 
 function FplToolsPage() {
@@ -302,6 +303,7 @@ function ExpectedPointsPanel({
       name: player.name,
       detail: `${player.teamShort} · ${player.position} · £${player.price.toFixed(1)}m`,
       values: player.expectedPoints,
+      minutes: player.expectedMinutes,
     }));
   const teamRows = teams
     .slice()
@@ -331,8 +333,12 @@ function ExpectedPointsPanel({
         />
       </div>
       <p className="expected-points-note">
-        Ước tính từ 60% điểm/trận mùa và 40% điểm trung bình 5 GW gần nhất, có điều chỉnh theo FDR và sân nhà.
-        Điểm đội giả định giữ nguyên 11 cầu thủ đá chính và đội trưởng hiện tại; chưa tính chuyển nhượng, chip hay thay đổi đội hình.
+        xP cộng các thành phần theo luật FPL: phút dự kiến, xG/xA, xác suất sạch lưới, cứu thua, bonus,
+        điểm phòng ngự và các điểm trừ; sức mạnh tấn công/phòng thủ đối thủ dựa trên xG/xGC mùa này và sân nhà,
+        dùng FDR khi chưa đủ dữ liệu.
+        xMins được ước tính từ số phút và lần đá chính mùa này, kết hợp 5 GW gần nhất. Đội giả định giữ nguyên
+        11 cầu thủ, đội trưởng và đội phó hiện tại; chưa mô phỏng thay người tự động, chuyển nhượng hay chip.
+        Đây là ước tính từ dữ liệu công khai, không phải dự báo chính thức hay điểm số được đảm bảo.
       </p>
       <div className="expected-view-tabs" role="tablist" aria-label="Loại dự báo">
         <button
@@ -406,7 +412,10 @@ function ExpectedPointsTable({
           <tr>
             <th scope="col">{onSelectPlayer ? "Cầu thủ" : "Đội MUSVN"}</th>
             {gameweeks.map((gameweek) => (
-              <th scope="col" key={gameweek}>GW{gameweek}</th>
+              <th scope="col" key={gameweek}>
+                <span>GW{gameweek}</span>
+                <small>{rows.some((row) => row.minutes) ? "xP · xMins" : "xP"}</small>
+              </th>
             ))}
             <th scope="col">Tổng</th>
           </tr>
@@ -430,7 +439,12 @@ function ExpectedPointsTable({
                 </th>
                 {gameweeks.map((_, index) => (
                   <td key={`${row.key}-${index}`}>
-                    {(row.values[index] ?? 0).toFixed(1)}
+                    <span className="expected-point-value">
+                      {(row.values[index] ?? 0).toFixed(1)}
+                    </span>
+                    {row.minutes ? (
+                      <small>{Math.round(row.minutes[index] ?? 0)} min</small>
+                    ) : null}
                   </td>
                 ))}
                 <td className="expected-points-total">

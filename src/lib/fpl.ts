@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { projectExpectedPoints } from "./fpl-expected-points";
 
 const LEAGUE_ID = 216235;
 
@@ -914,6 +915,7 @@ export type MarketPlayer = {
 
 export type FdrFixture = {
   opponent: string;
+  opponentId: number;
   home: boolean;
   difficulty: number;
 };
@@ -935,6 +937,7 @@ export type ExpectedPlayer = {
   price: number;
   selectedBy: number;
   expectedPoints: number[];
+  expectedMinutes: number[];
 };
 
 export type ExpectedLeagueTeam = {
@@ -980,7 +983,29 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
         transfers_in_event: number;
         transfers_out_event: number;
         selected_by_percent: string;
-        points_per_game: string;
+        minutes: number;
+        starts: number;
+        goals_scored: number;
+        assists: number;
+        clean_sheets: number;
+        goals_conceded: number;
+        own_goals: number;
+        penalties_saved: number;
+        penalties_missed: number;
+        yellow_cards: number;
+        red_cards: number;
+        saves: number;
+        bonus: number;
+        defensive_contribution_per_90: number;
+        expected_goals: string;
+        expected_assists: string;
+        expected_goals_conceded: string;
+        expected_goals_per_90: number;
+        expected_assists_per_90: number;
+        expected_goals_conceded_per_90: number;
+        saves_per_90: number;
+        chance_of_playing_next_round: number | null;
+        status: string;
       }[];
     }>("https://fantasy.premierleague.com/api/bootstrap-static/"),
     fetchJson<
@@ -1045,6 +1070,7 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
     const homeGames = homeEvents.get(fixture.event) ?? [];
     homeGames.push({
       opponent: awayTeam.short_name,
+      opponentId: awayTeam.id,
       home: true,
       difficulty: fixture.team_h_difficulty,
     });
@@ -1055,6 +1081,7 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
     const awayGames = awayEvents.get(fixture.event) ?? [];
     awayGames.push({
       opponent: homeTeam.short_name,
+      opponentId: homeTeam.id,
       home: false,
       difficulty: fixture.team_a_difficulty,
     });
@@ -1079,32 +1106,163 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
   });
 
   const recentGameweeks = bootstrap.events.filter((event) => event.finished).slice(-5);
-  const recentPointsByPlayer = new Map<number, number>();
+  const recentGameweekIds = new Set(recentGameweeks.map((event) => event.id));
+  const recentFixturesByTeam = new Map<number, number>();
+  const seasonGameweekIds = new Set(
+    bootstrap.events
+      .filter((event) => event.finished || event.is_current)
+      .map((event) => event.id),
+  );
+  const seasonFixturesByTeam = new Map<number, number>();
+  for (const fixture of fixtures) {
+    if (fixture.event === null) continue;
+    if (recentGameweekIds.has(fixture.event)) {
+      recentFixturesByTeam.set(
+        fixture.team_h,
+        (recentFixturesByTeam.get(fixture.team_h) ?? 0) + 1,
+      );
+      recentFixturesByTeam.set(
+        fixture.team_a,
+        (recentFixturesByTeam.get(fixture.team_a) ?? 0) + 1,
+      );
+    }
+    if (seasonGameweekIds.has(fixture.event)) {
+      seasonFixturesByTeam.set(
+        fixture.team_h,
+        (seasonFixturesByTeam.get(fixture.team_h) ?? 0) + 1,
+      );
+      seasonFixturesByTeam.set(
+        fixture.team_a,
+        (seasonFixturesByTeam.get(fixture.team_a) ?? 0) + 1,
+      );
+    }
+  }
+
+  const recentStatsByPlayer = new Map<
+    number,
+    { minutes: number; appearances: number; sixtyMinuteAppearances: number }
+  >();
   const recentScores = await Promise.all(
     recentGameweeks.map((event) =>
-      fetchJson<{ elements: { id: number; stats: { total_points: number } }[] }>(
+      fetchJson<{ elements: { id: number; stats: { minutes: number } }[] }>(
         `https://fantasy.premierleague.com/api/event/${event.id}/live/`,
       ),
     ),
   );
   for (const score of recentScores) {
     for (const element of score.elements) {
-      recentPointsByPlayer.set(
-        element.id,
-        (recentPointsByPlayer.get(element.id) ?? 0) + element.stats.total_points,
-      );
+      const recent = recentStatsByPlayer.get(element.id) ?? {
+        minutes: 0,
+        appearances: 0,
+        sixtyMinuteAppearances: 0,
+      };
+      recent.minutes += element.stats.minutes;
+      if (element.stats.minutes > 0) recent.appearances += 1;
+      if (element.stats.minutes >= 60) recent.sixtyMinuteAppearances += 1;
+      recentStatsByPlayer.set(element.id, recent);
     }
   }
 
   const positionCodes = ["", "GKP", "DEF", "MID", "FWD"];
+  const expectedGoalsConcededByTeam = new Map<number, { total: number; minutes: number }>();
+  const expectedGoalsByTeam = new Map<number, number>();
+  for (const player of bootstrap.elements) {
+    expectedGoalsByTeam.set(
+      player.team,
+      (expectedGoalsByTeam.get(player.team) ?? 0) +
+        (Number(player.expected_goals) || 0),
+    );
+    if (player.minutes <= 0) continue;
+    const teamRate = expectedGoalsConcededByTeam.get(player.team) ?? {
+      total: 0,
+      minutes: 0,
+    };
+    teamRate.total += player.expected_goals_conceded_per_90 * player.minutes;
+    teamRate.minutes += player.minutes;
+    expectedGoalsConcededByTeam.set(player.team, teamRate);
+  }
+
+  const teamExpectedGoalsPerMatch = new Map<number, number>();
+  const teamExpectedGoalsConcededPer90 = new Map<number, number>();
+  for (const team of bootstrap.teams) {
+    const fixturesPlayed = seasonFixturesByTeam.get(team.id) ?? 0;
+    if (fixturesPlayed > 0) {
+      teamExpectedGoalsPerMatch.set(
+        team.id,
+        (expectedGoalsByTeam.get(team.id) ?? 0) / fixturesPlayed,
+      );
+    }
+
+    const conceded = expectedGoalsConcededByTeam.get(team.id);
+    if (conceded && conceded.minutes > 0) {
+      teamExpectedGoalsConcededPer90.set(team.id, conceded.total / conceded.minutes);
+    }
+  }
+  const leagueAverageTeamExpectedGoalsPerMatch = teamExpectedGoalsPerMatch.size
+    ? [...teamExpectedGoalsPerMatch.values()].reduce((total, value) => total + value, 0) /
+      teamExpectedGoalsPerMatch.size
+    : 0;
+  const leagueAverageTeamExpectedGoalsConcededPer90 = teamExpectedGoalsConcededPer90.size
+    ? [...teamExpectedGoalsConcededPer90.values()].reduce((total, value) => total + value, 0) /
+      teamExpectedGoalsConcededPer90.size
+    : 0;
+
+  const expectedProjectionsByPlayerId = new Map<
+    number,
+    ReturnType<typeof projectExpectedPoints>
+  >();
   const expectedPlayers: ExpectedPlayer[] = bootstrap.elements.map((player) => {
-    const seasonPointsPerGame = Number(player.points_per_game) || 0;
-    const recentAverage = recentGameweeks.length
-      ? (recentPointsByPlayer.get(player.id) ?? 0) / recentGameweeks.length
-      : seasonPointsPerGame;
-    const basePoints = seasonPointsPerGame * 0.6 + recentAverage * 0.4;
     const team = teamById.get(player.team);
     const teamFixtures = fixtureByTeam.get(player.team);
+    const recentStats = recentStatsByPlayer.get(player.id);
+    const projections = projectExpectedPoints(
+      {
+        position: player.element_type,
+        minutes: player.minutes,
+        starts: player.starts,
+        expectedGoals: Number(player.expected_goals) || 0,
+        expectedGoalsPer90: player.expected_goals_per_90,
+        expectedAssists: Number(player.expected_assists) || 0,
+        expectedAssistsPer90: player.expected_assists_per_90,
+        expectedGoalsConceded: Number(player.expected_goals_conceded) || 0,
+        expectedGoalsConcededPer90: player.expected_goals_conceded_per_90,
+        saves: player.saves,
+        savesPer90: player.saves_per_90,
+        penaltiesSaved: player.penalties_saved,
+        bonus: player.bonus,
+        defensiveContributionPer90: player.defensive_contribution_per_90,
+        ownGoals: player.own_goals,
+        penaltiesMissed: player.penalties_missed,
+        yellowCards: player.yellow_cards,
+        redCards: player.red_cards,
+        chanceOfPlayingNextRound: player.chance_of_playing_next_round,
+        status: player.status,
+      },
+      {
+        seasonFixtures: seasonFixturesByTeam.get(player.team) ?? 0,
+        recentFixtures: recentFixturesByTeam.get(player.team) ?? 0,
+        recentMinutes: recentStats?.minutes ?? 0,
+        recentAppearances: recentStats?.appearances ?? 0,
+        recentSixtyMinuteAppearances: recentStats?.sixtyMinuteAppearances ?? 0,
+      },
+      fdrGameweeks.map((gameweek) =>
+        (teamFixtures?.get(gameweek) ?? []).map((fixture) => ({
+          ...fixture,
+          teamExpectedGoalsConcededPer90:
+            teamExpectedGoalsConcededPer90.get(player.team) ?? 1.35,
+          opponentTeamExpectedGoalsConcededPer90:
+            teamExpectedGoalsConcededPer90.get(fixture.opponentId) ??
+            leagueAverageTeamExpectedGoalsConcededPer90 ??
+            1.35,
+          opponentExpectedGoalsPerMatch:
+            teamExpectedGoalsPerMatch.get(fixture.opponentId) ??
+            leagueAverageTeamExpectedGoalsPerMatch,
+          leagueAverageTeamExpectedGoalsPerMatch,
+          leagueAverageTeamExpectedGoalsConcededPer90,
+        })),
+      ),
+    );
+    expectedProjectionsByPlayerId.set(player.id, projections);
 
     return {
       id: player.id,
@@ -1113,18 +1271,8 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
       position: positionCodes[player.element_type] ?? "—",
       price: player.now_cost / 10,
       selectedBy: Number(player.selected_by_percent) || 0,
-      expectedPoints: fdrGameweeks.map((gameweek) => {
-        const upcomingFixtures = teamFixtures?.get(gameweek) ?? [];
-        const expected = upcomingFixtures.reduce(
-          (total, fixture) =>
-            total +
-            basePoints *
-              (1 + (3 - fixture.difficulty) * 0.1) *
-              (fixture.home ? 1.05 : 1),
-          0,
-        );
-        return Number(expected.toFixed(2));
-      }),
+      expectedPoints: projections.map((projection) => projection.expectedPoints),
+      expectedMinutes: projections.map((projection) => projection.expectedMinutes),
     };
   });
 
@@ -1157,13 +1305,30 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(async () =>
     manager: standing.player_name,
     rank: standing.rank,
     expectedPoints: fdrGameweeks.map((_, gameweekIndex) => {
-      const expected = picks.reduce((total, pick) => {
-        if (pick.position > 11) return total;
+      const startingPicks = picks.filter((pick) => pick.position <= 11);
+      const expected = startingPicks.reduce((total, pick) => {
         const playerPoints =
           expectedByPlayerId.get(pick.element)?.expectedPoints[gameweekIndex] ?? 0;
-        return total + playerPoints * (pick.is_captain ? 2 : 1);
+        return total + playerPoints;
       }, 0);
-      return Number(expected.toFixed(2));
+      const captain = startingPicks.find((pick) => pick.is_captain);
+      const viceCaptain = startingPicks.find((pick) => pick.is_vice_captain);
+      const captainProjection = captain
+        ? expectedProjectionsByPlayerId.get(captain.element)?.[gameweekIndex]
+        : undefined;
+      const viceCaptainPoints = viceCaptain
+        ? expectedByPlayerId.get(viceCaptain.element)?.expectedPoints[gameweekIndex] ?? 0
+        : 0;
+      const captainAbsentProbability = captainProjection
+        ? 1 - captainProjection.appearanceProbability
+        : 0;
+      return Number((
+        expected +
+        (captain
+          ? expectedByPlayerId.get(captain.element)?.expectedPoints[gameweekIndex] ?? 0
+          : 0) +
+        viceCaptainPoints * captainAbsentProbability
+      ).toFixed(2));
     }),
   }));
 
