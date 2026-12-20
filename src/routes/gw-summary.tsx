@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Award,
   ChevronDown,
@@ -15,7 +15,12 @@ import { Shell } from "@/components/shell";
 import { PlayerPhoto } from "@/components/player-photo";
 
 export const Route = createFileRoute("/gw-summary")({
-  loader: () => getGwSummary({ data: {} }),
+  validateSearch: (search: Record<string, unknown>) => {
+    const gw = Number(search.gw);
+    return Number.isInteger(gw) && gw >= 1 && gw <= 38 ? { gw } : {};
+  },
+  loaderDeps: ({ search }) => ({ gw: search.gw }),
+  loader: ({ deps }) => getGwSummary({ data: { gw: deps.gw } }),
   component: GwSummaryPage,
 });
 
@@ -26,13 +31,16 @@ function GwSummaryPage() {
   const [data, setData] = useState(initial);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    setGw(initial.gw);
+    setData(initial);
+  }, [initial]);
+
   const selectGw = async (next: number) => {
     setGw(next);
     setLoading(true);
     try {
-      const nextData = await getGwSummary({ data: { gw: next } });
-      setData(nextData);
-      await router.invalidate();
+      await router.navigate({ to: "/gw-summary", search: { gw: next } });
     } finally {
       setLoading(false);
     }

@@ -40,6 +40,8 @@ const CHIP_LABELS: Record<string, string> = {
 function TeamPage() {
   const { league, team } = Route.useLoaderData();
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  const [historyPage, setHistoryPage] = useState(0);
+  const [h2hPage, setH2hPage] = useState(0);
   const row = league.standings.find((standing) => standing.entry === team.entry.id);
   const liveEntry = league.live?.event === team.gw ? league.live.entries[team.entry.id] : undefined;
   const completedGameweeks = new Set(
@@ -50,10 +52,11 @@ function TeamPage() {
       completedGameweeks.has(match.event)
       && (match.entry_1_entry === team.entry.id || match.entry_2_entry === team.entry.id),
     )
-    .sort((a, b) => b.event - a.event)
-    .slice(0, 6);
+    .sort((a, b) => b.event - a.event);
+  const historyRounds = [...team.history].sort((a, b) => b.event - a.event);
+  const historyRows = pageItems(historyRounds, historyPage);
+  const h2hRows = pageItems(h2hMatches, h2hPage);
   const currentHistory = team.history.find((history) => history.event === team.gw);
-  const recent = [...team.history].slice(-6).reverse();
   const starters = team.picks.filter((pick) => pick.position <= 11).sort((a, b) => a.position - b.position);
   const bench = team.picks.filter((pick) => pick.position > 11).sort((a, b) => a.position - b.position);
   const currentChips = team.chips.filter((chip) => chip.event === team.gw);
@@ -70,6 +73,11 @@ function TeamPage() {
     .join("")
     .toUpperCase();
   const eventStatus = liveEntry ? "ĐANG LIVE" : event?.finished ? "ĐÃ KẾT THÚC" : "SẮP DIỄN RA";
+
+  useEffect(() => {
+    setHistoryPage(0);
+    setH2hPage(0);
+  }, [team.entry.id]);
 
   return (
     <Shell updated={league.updatedAt}>
@@ -269,8 +277,8 @@ function TeamPage() {
           <div className="manager-section-heading">
             <div>
               <p className="manager-eyebrow">SEASON FORM</p>
-              <h2>6 vòng gần nhất</h2>
-              <p>Điểm mỗi vòng, điểm dự bị, lượt chuyển nhượng và tổng điểm tích lũy.</p>
+              <h2>Lịch sử gameweek</h2>
+              <p>{historyRounds.length} vòng đã ghi nhận · sắp xếp từ vòng mới nhất.</p>
             </div>
           </div>
           <div className="manager-history-table-wrap">
@@ -287,9 +295,17 @@ function TeamPage() {
                 </tr>
               </thead>
               <tbody>
-                {recent.length > 0 ? recent.map((history) => (
+                {historyRows.length > 0 ? historyRows.map((history) => (
                   <tr key={history.event}>
-                    <td><strong>GW{history.event}</strong></td>
+                    <td>
+                      <Link
+                        to="/gw-summary"
+                        search={{ gw: history.event }}
+                        className="manager-data-link"
+                      >
+                        <strong>GW{history.event}</strong>
+                      </Link>
+                    </td>
                     <td className="manager-history-points">{history.points}</td>
                     <td>{history.points_on_bench}</td>
                     <td>{history.event_transfers}</td>
@@ -303,6 +319,7 @@ function TeamPage() {
               </tbody>
             </table>
           </div>
+          <PaginationControls page={historyPage} totalItems={historyRounds.length} onPageChange={setHistoryPage} />
           <p className="manager-data-note">
             Điểm cầu thủ hiển thị theo dữ liệu FPL trực tiếp; tổng điểm và hạng lấy từ hồ sơ chính thức của đội.
           </p>
@@ -312,8 +329,8 @@ function TeamPage() {
           <div className="manager-section-heading">
             <div>
               <p className="manager-eyebrow">HEAD-TO-HEAD</p>
-              <h2>Đối đầu gần đây</h2>
-              <p>Kết quả các trận H2H của đội trong MUSVN Premier League.</p>
+              <h2>Lịch sử đối đầu</h2>
+              <p>{h2hMatches.length} trận H2H đã hoàn tất · sắp xếp từ vòng mới nhất.</p>
             </div>
           </div>
           <div className="manager-history-table-wrap">
@@ -328,17 +345,34 @@ function TeamPage() {
                 </tr>
               </thead>
               <tbody>
-                {h2hMatches.length > 0 ? h2hMatches.map((match) => {
+                {h2hRows.length > 0 ? h2hRows.map((match) => {
                   const isEntryOne = match.entry_1_entry === team.entry.id;
                   const ownPoints = isEntryOne ? match.entry_1_points : match.entry_2_points;
                   const opponentPoints = isEntryOne ? match.entry_2_points : match.entry_1_points;
                   const opponent = isEntryOne ? match.entry_2_name : match.entry_1_name;
+                  const opponentEntry = isEntryOne ? match.entry_2_entry : match.entry_1_entry;
                   const result = ownPoints > opponentPoints ? "Thắng" : ownPoints < opponentPoints ? "Thua" : "Hòa";
                   const h2hPoints = result === "Thắng" ? 3 : result === "Hòa" ? 1 : 0;
                   return (
                     <tr key={match.id}>
-                      <td><strong>GW{match.event}</strong></td>
-                      <td>{opponent}</td>
+                      <td>
+                        <Link
+                          to="/gw-summary"
+                          search={{ gw: match.event }}
+                          className="manager-data-link"
+                        >
+                          <strong>GW{match.event}</strong>
+                        </Link>
+                      </td>
+                      <td>
+                        <Link
+                          to="/team/$entryId"
+                          params={{ entryId: String(opponentEntry) }}
+                          className="manager-data-link"
+                        >
+                          {opponent}
+                        </Link>
+                      </td>
                       <td>{ownPoints} – {opponentPoints}</td>
                       <td>
                         <span className={`manager-result-pill ${result === "Thắng" ? "is-win" : result === "Thua" ? "is-loss" : "is-draw"}`}>
@@ -354,11 +388,47 @@ function TeamPage() {
               </tbody>
             </table>
           </div>
+          <PaginationControls page={h2hPage} totalItems={h2hMatches.length} onPageChange={setH2hPage} />
         </section>
       </div>
 
       <PlayerProfileDialog playerId={selectedPlayerId} onClose={() => setSelectedPlayerId(null)} />
     </Shell>
+  );
+}
+
+function pageItems<T>(items: T[], page: number): T[] {
+  const start = page * 5;
+  return items.slice(start, start + 5);
+}
+
+function PaginationControls({
+  page,
+  totalItems,
+  onPageChange,
+}: {
+  page: number;
+  totalItems: number;
+  onPageChange: (page: number) => void;
+}) {
+  const pageCount = Math.ceil(totalItems / 5);
+  if (pageCount <= 1) return null;
+
+  const firstItem = page * 5 + 1;
+  const lastItem = Math.min(firstItem + 4, totalItems);
+  return (
+    <nav className="manager-pagination" aria-label="Phân trang gameweek">
+      <span>Hiển thị {firstItem}–{lastItem} / {totalItems}</span>
+      <div>
+        <button type="button" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
+          ← Trước
+        </button>
+        <strong>Trang {page + 1} / {pageCount}</strong>
+        <button type="button" disabled={page >= pageCount - 1} onClick={() => onPageChange(page + 1)}>
+          Sau →
+        </button>
+      </div>
+    </nav>
   );
 }
 

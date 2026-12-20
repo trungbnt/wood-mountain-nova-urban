@@ -2134,9 +2134,69 @@
   background: var(--color-surface-hover);
 }
 
+.manager-data-link {
+  color: inherit;
+  text-decoration: none;
+  text-underline-offset: 0.18em;
+}
+
+.manager-data-link:hover,
+.manager-data-link:focus-visible {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.manager-data-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
 .manager-history-points {
   color: var(--color-primary);
   font-weight: 800;
+}
+
+.manager-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+}
+
+.manager-pagination > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.manager-pagination strong {
+  color: var(--color-ink);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.manager-pagination button {
+  min-height: 2.25rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.65rem;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  padding: 0.35rem 0.65rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.manager-pagination button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.manager-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .manager-result-pill {
@@ -2284,6 +2344,11 @@
 
   .manager-aside {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .manager-pagination {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .manager-score-card {
