@@ -22,6 +22,7 @@ export function Shell({
   const [open, setOpen] = useState(false);
   const stamp = updated
     ? new Date(updated).toLocaleString("vi-VN", {
+        timeZone: "Asia/Ho_Chi_Minh",
         day: "2-digit",
         month: "short",
         hour: "2-digit",
