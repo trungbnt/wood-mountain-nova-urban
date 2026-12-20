@@ -56,6 +56,7 @@ export type LivePlayer = {
   position: "GKP" | "DEF" | "MID" | "FWD";
   points: number;
   minutes: number;
+  fixtureFinished: boolean;
   multiplier: number;
   isCaptain: boolean;
   isViceCaptain: boolean;
@@ -183,11 +184,14 @@ async function loadLive(eventId: number, entryIds: number[]): Promise<LiveScore>
     }
   }
 
+  const fixturesFinished = (id: number) => {
+    const games = fxByTeam.get(teamOf.get(id) ?? -1) ?? [];
+    return games.length > 0 && games.every((game) => game.finished);
+  };
   const didNotPlay = (id: number) => {
     const row = pts.get(id);
     if (!row || row.minutes > 0) return false;
-    const games = fxByTeam.get(teamOf.get(id) ?? -1) ?? [];
-    return games.length > 0 && games.every((g) => g.finished);
+    return fixturesFinished(id);
   };
 
   const byEntry: Record<number, number> = {};
@@ -248,6 +252,7 @@ async function loadLive(eventId: number, entryIds: number[]): Promise<LiveScore>
         position: positionName(elementType.get(pick.element) ?? 4),
         points: pts.get(pick.element)?.points ?? 0,
         minutes: pts.get(pick.element)?.minutes ?? 0,
+        fixtureFinished: fixturesFinished(pick.element),
         multiplier: pick.multiplier || 1,
         isCaptain: pick.is_captain,
         isViceCaptain: pick.is_vice_captain,

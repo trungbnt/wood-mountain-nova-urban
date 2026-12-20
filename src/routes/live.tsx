@@ -15,6 +15,7 @@ function Live() {
   const played = [...new Set(data.matches.map((m) => m.event))].sort((a, b) => a - b);
   const current = data.events.find((e) => e.is_current)?.id ?? played.at(-1) ?? 1;
   const [gw, setGw] = useState(current);
+  const [expandedMatch, setExpandedMatch] = useState<number | null>(null);
   const liveOn = data.live?.event === gw;
   const rows = data.matches.filter((m) => m.event === gw);
 
@@ -43,7 +44,10 @@ function Live() {
             <select
               aria-label="Chọn vòng đấu"
               value={gw}
-              onChange={(event) => setGw(Number(event.target.value))}
+              onChange={(event) => {
+                setGw(Number(event.target.value));
+                setExpandedMatch(null);
+              }}
               className="live-picker"
             >
               {played.map((id) => <option key={id} value={id}>GW{id}</option>)}
@@ -58,26 +62,81 @@ function Live() {
           const p2 = liveOn ? (data.live?.byEntry[m.entry_2_entry] ?? m.entry_2_points) : m.entry_2_points;
           const e1 = data.live?.entries[m.entry_1_entry];
           const e2 = data.live?.entries[m.entry_2_entry];
+          const expanded = expandedMatch === m.id;
           return (
-            <li
-              key={m.id}
-              className="live-match"
-            >
-              <MatchMeta
-                leftName={m.entry_1_name}
-                rightName={m.entry_2_name}
-                left={e1}
-                right={e2}
-                leftPoints={p1}
-                rightPoints={p2}
-              />
-              {e1 && e2 ? <LineupComparison left={e1} right={e2} /> : null}
+            <li key={m.id} className={`live-match ${expanded ? "expanded" : ""}`}>
+              <button
+                type="button"
+                className="live-summary"
+                aria-expanded={expanded}
+                aria-controls={`live-details-${m.id}`}
+                onClick={() => setExpandedMatch(expanded ? null : m.id)}
+              >
+                <TeamSummary name={m.entry_1_name} entry={e1} align="left" />
+                <span className="live-summary-score">
+                  <strong>{p1}</strong>
+                  <span>–</span>
+                  <strong>{p2}</strong>
+                </span>
+                <TeamSummary name={m.entry_2_name} entry={e2} align="right" />
+                <ChevronDown className="live-expand-icon" />
+              </button>
+              <div id={`live-details-${m.id}`} className="live-details" hidden={!expanded}>
+                <MatchMeta
+                  leftName={m.entry_1_name}
+                  rightName={m.entry_2_name}
+                  left={e1}
+                  right={e2}
+                  leftPoints={p1}
+                  rightPoints={p2}
+                />
+                {e1 && e2 ? (
+                  <LineupComparison left={e1} right={e2} />
+                ) : (
+                  <p className="live-details-empty">
+                    Đội hình chi tiết chỉ có trong vòng đấu đang được cập nhật trực tiếp.
+                  </p>
+                )}
+              </div>
             </li>
           );
         })}
         {rows.length === 0 ? <li className="text-sm text-muted">Chưa có cặp đấu cho vòng này.</li> : null}
       </ul>
     </Shell>
+  );
+}
+
+function TeamSummary({
+  name,
+  entry,
+  align,
+}: {
+  name: string;
+  entry?: LiveEntry;
+  align: "left" | "right";
+}) {
+  const captain = entry?.players.find((player) => player.isCaptain);
+  const viceCaptain = entry?.players.find((player) => player.isViceCaptain);
+  const remaining = entry?.players.filter(
+    (player) => !player.bench && player.minutes === 0 && !player.fixtureFinished,
+  ).length;
+
+  return (
+    <span className={`live-summary-team ${align}`}>
+      <strong className="live-summary-name">{name}</strong>
+      <span className="live-summary-role">
+        <b className="captain">C</b>
+        <span>{captain?.name ?? "—"}</span>
+      </span>
+      <span className="live-summary-role">
+        <b className="vice">V</b>
+        <span>{viceCaptain?.name ?? "—"}</span>
+      </span>
+      <span className="live-summary-remaining">
+        Còn <strong>{remaining ?? "—"}</strong> chưa thi đấu
+      </span>
+    </span>
   );
 }
 
