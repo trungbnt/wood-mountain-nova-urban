@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ChevronDown, RefreshCw, Wallet } from "lucide-react";
 import { getLeague, type LiveEntry, type LivePlayer } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
+import { PlayerPhoto } from "@/components/player-photo";
 
 export const Route = createFileRoute("/live")({
   loader: () => getLeague(),
@@ -343,7 +344,7 @@ function PlayerSide({ player, align }: { player?: LivePlayer; align: "left" | "r
   return (
     <div className={`live-player ${align}`}>
       <div className="live-avatar">
-        <span>{player.name.slice(0, 1)}</span>
+        <PlayerPhoto photo={player.photo} name={player.name} className="live-avatar-image" />
         {player.isCaptain ? <b className="live-c">C</b> : null}
         {player.isViceCaptain ? <b className="live-v">V</b> : null}
       </div>

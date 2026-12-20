@@ -52,6 +52,7 @@ export type LiveScore = {
 export type LivePlayer = {
   id: number;
   name: string;
+  photo: string | null;
   team: string;
   position: "GKP" | "DEF" | "MID" | "FWD";
   points: number;
@@ -160,7 +161,7 @@ async function loadLive(eventId: number, entryIds: number[]): Promise<LiveScore>
       `https://fantasy.premierleague.com/api/fixtures/?event=${eventId}`,
     ),
     fetchJson<{
-      elements: { id: number; team: number; web_name: string; element_type: number }[];
+      elements: { id: number; team: number; web_name: string; photo: string; element_type: number }[];
       teams: { id: number; short_name: string }[];
     }>(
       "https://fantasy.premierleague.com/api/bootstrap-static/",
@@ -174,6 +175,7 @@ async function loadLive(eventId: number, entryIds: number[]): Promise<LiveScore>
   const teamOf = new Map(boot.elements.map((e) => [e.id, e.team]));
   const teamName = new Map(boot.teams.map((team) => [team.id, team.short_name]));
   const elementName = new Map(boot.elements.map((element) => [element.id, element.web_name]));
+  const elementPhoto = new Map(boot.elements.map((element) => [element.id, element.photo]));
   const elementType = new Map(boot.elements.map((element) => [element.id, element.element_type]));
   const fxByTeam = new Map<number, { started: boolean; finished: boolean }[]>();
   for (const f of fixtures) {
@@ -248,6 +250,7 @@ async function loadLive(eventId: number, entryIds: number[]): Promise<LiveScore>
       const toPlayer = (pick: { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean }, isBench: boolean): LivePlayer => ({
         id: pick.element,
         name: elementName.get(pick.element) ?? `Player ${pick.element}`,
+        photo: elementPhoto.get(pick.element) ?? null,
         team: teamName.get(teamOf.get(pick.element) ?? -1) ?? "—",
         position: positionName(elementType.get(pick.element) ?? 4),
         points: pts.get(pick.element)?.points ?? 0,
@@ -294,6 +297,7 @@ export type ElementLite = {
   team: number;
   element_type: number;
   now_cost: number;
+  photo?: string;
 };
 
 export type TeamDash = {
@@ -318,6 +322,7 @@ export type GwSummaryPlayer = {
   id: number;
   name: string;
   team: number;
+  photo: string | null;
   points: number;
   owners: { entry: number; name: string; manager: string }[];
 };
@@ -329,6 +334,7 @@ export type GwSummaryTeam = {
   gwPoints: number;
   benchPoints: number;
   captainName: string;
+  captainPhoto: string | null;
   captainPoints: number;
   transferCount: number | null;
   transferGain: number | null;
@@ -346,6 +352,14 @@ export type GwSummary = {
   biggestBench: GwSummaryTeam | null;
   bestTransfer: GwSummaryTeam | null;
   worstTransfer: GwSummaryTeam | null;
+  tieCounts: {
+    highest: number;
+    lowest: number;
+    bestCaptain: number;
+    biggestBench: number;
+    bestTransfer: number | null;
+    worstTransfer: number | null;
+  };
   transfersAvailable: boolean;
   teams: GwSummaryTeam[];
 };
@@ -481,8 +495,8 @@ export const getGwSummary = createServerFn({ method: "GET" })
       for (const pack of packs) {
         const history = pack.entryHistory;
         const captain = pack.picks.find((p) => p.is_captain);
-        const captainName =
-          boot.elements.find((el) => el.id === captain?.element)?.web_name ?? "—";
+        const captainPlayer = boot.elements.find((el) => el.id === captain?.element);
+        const captainName = captainPlayer?.web_name ?? "—";
         const captainPoints = captain
           ? (playerPoints.get(captain.element) ?? 0) * (captain.multiplier || 1)
           : 0;
@@ -503,6 +517,7 @@ export const getGwSummary = createServerFn({ method: "GET" })
           gwPoints: history?.points ?? 0,
           benchPoints: history?.points_on_bench ?? 0,
           captainName,
+          captainPhoto: captainPlayer?.photo ?? null,
           captainPoints,
           transferCount: gwTransfers?.length ?? null,
           transferGain,
@@ -530,6 +545,7 @@ export const getGwSummary = createServerFn({ method: "GET" })
         id: el.id,
         name: el.web_name,
         team: el.team,
+        photo: el.photo ?? null,
         points,
         owners,
       });
@@ -552,6 +568,15 @@ export const getGwSummary = createServerFn({ method: "GET" })
       [...transferTeams].sort((a, b) => (a.transferGain ?? 0) - (b.transferGain ?? 0))[0] ?? null;
     const topPlayer =
       [...topCandidates].sort((a, b) => b.points - a.points)[0] ?? null;
+    const countTies = (
+      selected: GwSummaryTeam | null,
+      getValue: (team: GwSummaryTeam) => number | null,
+      candidates: GwSummaryTeam[] = teams,
+    ) => {
+      if (!selected) return 0;
+      const value = getValue(selected);
+      return candidates.filter((team) => getValue(team) === value).length;
+    };
 
     return {
       gw,
@@ -565,6 +590,18 @@ export const getGwSummary = createServerFn({ method: "GET" })
       biggestBench,
       bestTransfer,
       worstTransfer,
+      tieCounts: {
+        highest: countTies(highest, (team) => team.gwPoints),
+        lowest: countTies(lowest, (team) => team.gwPoints),
+        bestCaptain: countTies(bestCaptain, (team) => team.captainPoints),
+        biggestBench: countTies(biggestBench, (team) => team.benchPoints),
+        bestTransfer: transfersAvailable
+          ? countTies(bestTransfer, (team) => team.transferGain, transferTeams)
+          : null,
+        worstTransfer: transfersAvailable
+          ? countTies(worstTransfer, (team) => team.transferGain, transferTeams)
+          : null,
+      },
       transfersAvailable,
       teams,
     } satisfies GwSummary;

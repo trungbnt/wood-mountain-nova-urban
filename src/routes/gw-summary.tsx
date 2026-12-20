@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { getGwSummary, type GwSummaryTeam } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
+import { PlayerPhoto } from "@/components/player-photo";
 
 export const Route = createFileRoute("/gw-summary")({
   loader: () => getGwSummary({ data: {} }),
@@ -80,9 +81,12 @@ function GwSummaryPage() {
       </div>
 
       <section className="gw-top-card">
-        <div className="gw-player-badge" aria-hidden="true">
-          <span>{data.topPlayer?.name.slice(0, 1) ?? "F"}</span>
-        </div>
+        <PlayerPhoto
+          photo={data.topPlayer?.photo}
+          name={data.topPlayer?.name ?? "Top player"}
+          className="gw-player-photo"
+          loading="eager"
+        />
         <div className="gw-top-copy">
           <p><Award className="size-4" /> Top player this GW</p>
           <h2>{data.topPlayer?.name ?? "Chưa có dữ liệu"}</h2>
@@ -106,6 +110,7 @@ function GwSummaryPage() {
           value={data.highest?.gwPoints}
           unit="pts"
           team={data.highest}
+          tieCount={data.tieCounts.highest}
         />
         <StatCard
           icon={<Skull />}
@@ -114,6 +119,7 @@ function GwSummaryPage() {
           value={data.lowest?.gwPoints}
           unit="pts"
           team={data.lowest}
+          tieCount={data.tieCounts.lowest}
         />
         <StatCard
           icon={<Crown />}
@@ -123,6 +129,8 @@ function GwSummaryPage() {
           unit="cap pts"
           team={data.bestCaptain}
           detail={data.bestCaptain?.captainName}
+          detailPhoto={data.bestCaptain?.captainPhoto}
+          tieCount={data.tieCounts.bestCaptain}
         />
         <StatCard
           icon={<Sofa />}
@@ -131,6 +139,7 @@ function GwSummaryPage() {
           value={data.biggestBench?.benchPoints}
           unit="pts"
           team={data.biggestBench}
+          tieCount={data.tieCounts.biggestBench}
         />
         <StatCard
           icon={<TrendingUp />}
@@ -140,6 +149,7 @@ function GwSummaryPage() {
           unit="transfer pts"
           team={data.bestTransfer}
           detail={data.bestTransfer ? `${data.bestTransfer.transferCount} transfer${data.bestTransfer.transferCount === 1 ? "" : "s"}` : undefined}
+          tieCount={data.tieCounts.bestTransfer}
           unavailable={!data.transfersAvailable}
         />
         <StatCard
@@ -150,6 +160,7 @@ function GwSummaryPage() {
           unit="transfer pts"
           team={data.worstTransfer}
           detail={data.worstTransfer ? `${data.worstTransfer.transferCount} transfer${data.worstTransfer.transferCount === 1 ? "" : "s"}` : undefined}
+          tieCount={data.tieCounts.worstTransfer}
           unavailable={!data.transfersAvailable}
         />
       </section>
@@ -191,6 +202,8 @@ function StatCard({
   unit,
   team,
   detail,
+  detailPhoto,
+  tieCount,
   unavailable = false,
 }: {
   icon: ReactNode;
@@ -200,13 +213,24 @@ function StatCard({
   unit: string;
   team: GwSummaryTeam | null;
   detail?: string;
+  detailPhoto?: string | null;
+  tieCount?: number | null;
   unavailable?: boolean;
 }) {
   return (
     <article className={`gw-stat-card tone-${tone}`}>
       <div className="gw-stat-icon">{icon}</div>
       <p>{label}</p>
-      {detail ? <span className="gw-stat-detail">{detail}</span> : null}
+      {detail ? (
+        detailPhoto !== undefined ? (
+          <div className="gw-stat-detail-player">
+            <PlayerPhoto photo={detailPhoto} name={detail} className="gw-stat-player-photo" />
+            <span className="gw-stat-detail">{detail}</span>
+          </div>
+        ) : (
+          <span className="gw-stat-detail">{detail}</span>
+        )
+      ) : null}
       {team ? (
         <Link
           to="/team/$entryId"
@@ -223,6 +247,11 @@ function StatCard({
       <div className="gw-stat-score">
         <strong>{value ?? "—"}</strong>
         <span>{unit}</span>
+        {team && tieCount !== null && tieCount !== undefined ? (
+          <span className="gw-stat-tie-count">
+            {tieCount} manager{tieCount === 1 ? "" : "s"}
+          </span>
+        ) : null}
       </div>
     </article>
   );
