@@ -127,6 +127,46 @@ export function PlayerProfileDialog({
               </div>
             </section>
 
+            <section className="player-profile-section player-upcoming-section">
+              <div className="player-profile-section-heading">
+                <div>
+                  <h3>10 vòng đấu sắp tới</h3>
+                  <p>Độ khó FPL theo lịch của {profile.team} · 1 dễ nhất, 5 khó nhất</p>
+                </div>
+                <span>{profile.upcoming.length} GW</span>
+              </div>
+              {profile.upcoming.length ? (
+                <div className="player-upcoming-grid">
+                  {profile.upcoming.map((week) => (
+                    <article
+                      className={`player-upcoming-card ${week.fixtures.length ? "" : "blank"}`}
+                      key={week.gameweek}
+                    >
+                      <header>
+                        <strong>GW{week.gameweek}</strong>
+                        {week.fixtures.length > 1 ? <span>DGW</span> : null}
+                      </header>
+                      {week.fixtures.length ? week.fixtures.map((fixture, index) => (
+                        <div
+                          className={`player-upcoming-fixture fdr-rating-${fixture.difficulty}`}
+                          key={`${fixture.opponent}-${index}`}
+                        >
+                          <span className="player-upcoming-venue">{fixture.home ? "NHÀ" : "KHÁCH"}</span>
+                          <strong>{fixture.home ? "vs" : "@"} {fixture.opponent}</strong>
+                          <b>FDR {fixture.difficulty}</b>
+                          <small>{formatFixtureDate(fixture.kickoffTime)}</small>
+                        </div>
+                      )) : (
+                        <p className="player-upcoming-blank">Nghỉ vòng này</p>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="player-profile-empty">FPL chưa công bố lịch thi đấu tiếp theo.</p>
+              )}
+            </section>
+
             <section className="player-profile-section">
               <div className="player-profile-section-heading">
                 <div>
@@ -190,4 +230,13 @@ function Metric({ label, value }: { label: string; value: string }) {
       <span>{label}</span>
     </div>
   );
+}
+
+function formatFixtureDate(kickoffTime: string | null) {
+  if (!kickoffTime) return "Chưa chốt lịch";
+  return new Date(kickoffTime).toLocaleDateString("vi-VN", {
+    timeZone: "UTC",
+    day: "2-digit",
+    month: "short",
+  });
 }

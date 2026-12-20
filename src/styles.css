@@ -1353,16 +1353,20 @@
 }
 
 .player-profile-dialog {
-  width: min(52rem, calc(100vw - 2rem));
-  max-width: none;
-  max-height: min(90dvh, 58rem);
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: 0;
   overflow-y: auto;
-  border: 1px solid var(--color-line);
-  border-radius: 1.25rem;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
   background: var(--color-bg);
   color: var(--color-ink);
   padding: 0;
-  box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 55%);
 }
 
 .player-profile-dialog::backdrop {
@@ -1371,13 +1375,17 @@
 }
 
 .player-profile-shell {
-  padding: 1.25rem;
+  width: 100%;
+  max-width: 110rem;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 1.25rem clamp(1rem, 3vw, 3rem) 2rem;
 }
 
 .player-profile-toolbar {
   position: sticky;
   z-index: 1;
-  top: -1.25rem;
+  top: 0;
   display: flex;
   min-height: 3.25rem;
   align-items: center;
@@ -1538,6 +1546,120 @@
   margin-top: 1rem;
 }
 
+.player-upcoming-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.player-upcoming-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 0.85rem;
+  background: var(--color-bg);
+}
+
+.player-upcoming-card > header {
+  display: flex;
+  min-height: 2.4rem;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.45rem 0.6rem;
+  font-size: 0.75rem;
+}
+
+.player-upcoming-card > header span {
+  border-radius: 999px;
+  background: var(--color-gold);
+  color: var(--color-bg);
+  padding: 0.15rem 0.35rem;
+  font-size: 0.58rem;
+  font-weight: 900;
+}
+
+.player-upcoming-fixture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 0.45rem;
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.55rem 0.6rem;
+}
+
+.player-upcoming-fixture:last-child {
+  border-bottom: 0;
+}
+
+.player-upcoming-venue {
+  color: var(--color-muted);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.player-upcoming-fixture > strong {
+  grid-row: 2;
+  overflow: hidden;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-upcoming-fixture > b {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  border-radius: 0.4rem;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+
+.player-upcoming-fixture > small {
+  grid-column: 1 / -1;
+  color: var(--color-muted);
+  font-size: 0.62rem;
+}
+
+.player-upcoming-card.blank {
+  background: var(--color-surface);
+}
+
+.player-upcoming-blank {
+  display: grid;
+  min-height: 5.3rem;
+  place-items: center;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.player-upcoming-fixture.fdr-rating-1 > b {
+  background: var(--color-primary);
+  color: var(--color-primary-fg);
+}
+
+.player-upcoming-fixture.fdr-rating-2 > b {
+  background: color-mix(in srgb, var(--color-primary) 55%, var(--color-surface));
+  color: var(--color-ink);
+}
+
+.player-upcoming-fixture.fdr-rating-3 > b {
+  background: var(--color-surface-hover);
+  color: var(--color-ink);
+}
+
+.player-upcoming-fixture.fdr-rating-4 > b {
+  background: var(--color-gold);
+  color: var(--color-bg);
+}
+
+.player-upcoming-fixture.fdr-rating-5 > b {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
 .player-profile-section-heading {
   display: flex;
   align-items: center;
@@ -1653,22 +1775,17 @@
 
 @media (max-width: 600px) {
   .player-profile-dialog {
-    width: 100%;
-    max-height: 92dvh;
-    margin: auto 0 0;
-    border-right: 0;
-    border-bottom: 0;
-    border-left: 0;
-    border-radius: 1.25rem 1.25rem 0 0;
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
   }
 
   .player-profile-shell {
-    padding: 1rem;
+    padding: 0.75rem 1rem 1.5rem;
   }
 
   .player-profile-toolbar {
-    top: -1rem;
-    margin: -1rem -1rem 0.85rem;
+    margin: -0.75rem -1rem 0.85rem;
     padding: 0.4rem 1rem;
   }
 
@@ -1703,6 +1820,11 @@
 
   .player-opponent-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .player-upcoming-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
   }
 
   .player-recent-row {

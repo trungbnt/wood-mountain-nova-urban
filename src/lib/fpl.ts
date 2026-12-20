@@ -446,6 +446,15 @@ type PlayerHistoryRow = {
   expected_assists: string;
 };
 
+type PlayerUpcomingFixture = {
+  event: number | null;
+  team_h: number;
+  team_a: number;
+  is_home: boolean;
+  difficulty: number;
+  kickoff_time: string | null;
+};
+
 type PlayerProfile = {
   id: number;
   name: string;
@@ -486,6 +495,15 @@ type PlayerProfile = {
     assists: number;
     xGI: number;
   }[];
+  upcoming: {
+    gameweek: number;
+    fixtures: {
+      opponent: string;
+      home: boolean;
+      difficulty: number;
+      kickoffTime: string | null;
+    }[];
+  }[];
   opponents: {
     name: string;
     appearances: number;
@@ -513,6 +531,7 @@ export const getPlayerProfile = createServerFn({ method: "GET" })
 
     const [boot, summary] = await Promise.all([
       fetchJson<{
+        events: { id: number; is_current: boolean; is_next: boolean; finished: boolean }[];
         elements: {
           id: number;
           web_name: string;
@@ -528,7 +547,7 @@ export const getPlayerProfile = createServerFn({ method: "GET" })
         }[];
         teams: { id: number; name: string; short_name: string }[];
       }>("https://fantasy.premierleague.com/api/bootstrap-static/"),
-      fetchJson<{ history: PlayerHistoryRow[] }>(
+      fetchJson<{ history: PlayerHistoryRow[]; fixtures: PlayerUpcomingFixture[] }>(
         `https://fantasy.premierleague.com/api/element-summary/${data.playerId}/`,
       ),
     ]);
@@ -538,6 +557,16 @@ export const getPlayerProfile = createServerFn({ method: "GET" })
 
     const teamById = new Map(boot.teams.map((team) => [team.id, team.short_name]));
     const positionNames = ["", "Thủ môn", "Hậu vệ", "Tiền vệ", "Tiền đạo"];
+    const currentEvent = boot.events.find((event) => event.is_current);
+    const firstUpcomingEvent =
+      boot.events.find((event) => event.is_next) ??
+      boot.events.find((event) => event.id > (currentEvent?.id ?? 0));
+    const upcomingGameweeks = firstUpcomingEvent
+      ? boot.events
+          .filter((event) => event.id >= firstUpcomingEvent.id)
+          .slice(0, 10)
+          .map((event) => event.id)
+      : [];
     const appearances = summary.history.filter((match) => match.minutes > 0).length;
     const totals = summary.history.reduce(
       (acc, match) => ({
@@ -638,6 +667,18 @@ export const getPlayerProfile = createServerFn({ method: "GET" })
           assists: match.assists,
           xGI: (Number(match.expected_goals) || 0) + (Number(match.expected_assists) || 0),
         })),
+      upcoming: upcomingGameweeks.map((gameweek) => ({
+        gameweek,
+        fixtures: summary.fixtures
+          .filter((fixture) => fixture.event === gameweek)
+          .map((fixture) => ({
+            opponent:
+              teamById.get(fixture.is_home ? fixture.team_a : fixture.team_h) ?? "—",
+            home: fixture.is_home,
+            difficulty: fixture.difficulty,
+            kickoffTime: fixture.kickoff_time,
+          })),
+      })),
       opponents: [...grouped.entries()]
         .map(([teamId, stats]) => ({
           name: teamById.get(teamId) ?? "—",
