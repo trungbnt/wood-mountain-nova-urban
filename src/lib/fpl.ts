@@ -110,8 +110,6 @@ async function loadBundle(): Promise<LeagueBundle> {
 
   const matches: H2HMatch[] = [];
   const entryIds = standingsJson.standings.results.map((standing) => standing.entry);
-  const currentEventId = boot.events.find((event) => event.is_current)?.id;
-  const entriesWithCurrentMatch = new Set<number>();
   let page = 1;
   while (true) {
     const chunk = await fetchJson<{
@@ -121,18 +119,7 @@ async function loadBundle(): Promise<LeagueBundle> {
       `https://fantasy.premierleague.com/api/leagues-h2h-matches/league/${LEAGUE_ID}/?page=${page}`,
     );
     matches.push(...chunk.results);
-    for (const match of chunk.results) {
-      if (match.event === currentEventId) {
-        entriesWithCurrentMatch.add(match.entry_1_entry);
-        entriesWithCurrentMatch.add(match.entry_2_entry);
-      }
-    }
-    if (
-      !chunk.has_next ||
-      (currentEventId !== undefined && entryIds.every((entry) => entriesWithCurrentMatch.has(entry)))
-    ) {
-      break;
-    }
+    if (!chunk.has_next) break;
     page += 1;
   }
 
@@ -338,6 +325,17 @@ export type GwSummaryPlayer = {
   owners: { entry: number; name: string; manager: string }[];
 };
 
+export type GwSummaryFixture = {
+  id: number;
+  homeTeam: string;
+  awayTeam: string;
+  homeScore: number | null;
+  awayScore: number | null;
+  kickoffTime: string | null;
+  started: boolean;
+  finished: boolean;
+};
+
 export type GwSummaryTeam = {
   entry: number;
   name: string;
@@ -373,6 +371,16 @@ export type GwSummary = {
   };
   transfersAvailable: boolean;
   teams: GwSummaryTeam[];
+  tiedTeams: {
+    highest: GwSummaryTeam[];
+    lowest: GwSummaryTeam[];
+    bestCaptain: GwSummaryTeam[];
+    biggestBench: GwSummaryTeam[];
+    bestTransfer: GwSummaryTeam[];
+    worstTransfer: GwSummaryTeam[];
+  };
+  fixtures: GwSummaryFixture[];
+  leagueMatches: H2HMatch[];
 };
 
 export const getTeam = createServerFn({ method: "GET" })
@@ -505,10 +513,9 @@ type PlayerProfile = {
     redCards: number;
     saves: number;
   };
-  recent: {
+  history: {
     gameweek: number;
-    opponent: string;
-    home: boolean;
+    opponents: { name: string; home: boolean }[];
     points: number;
     minutes: number;
     goals: number;
@@ -578,6 +585,10 @@ export const getPlayerProfile = createServerFn({ method: "GET" })
     const teamById = new Map(boot.teams.map((team) => [team.id, team.short_name]));
     const positionNames = ["", "Thủ môn", "Hậu vệ", "Tiền vệ", "Tiền đạo"];
     const currentEvent = boot.events.find((event) => event.is_current);
+    const latestHistoryEvent = Math.max(
+      0,
+      ...boot.events.filter((event) => event.finished || event.is_current).map((event) => event.id),
+    );
     const firstUpcomingEvent =
       boot.events.find((event) => event.is_next) ??
       boot.events.find((event) => event.id > (currentEvent?.id ?? 0));
@@ -620,6 +631,29 @@ export const getPlayerProfile = createServerFn({ method: "GET" })
     const xA = totals.xA;
     const minutes = totals.minutes;
     const lastFive = summary.history.filter((match) => match.minutes > 0).slice(-5);
+    const historyByGameweek = new Map<number, PlayerProfile["history"][number]>();
+    for (const match of summary.history) {
+      const gameweek = historyByGameweek.get(match.round) ?? {
+        gameweek: match.round,
+        opponents: [],
+        points: 0,
+        minutes: 0,
+        goals: 0,
+        assists: 0,
+        xGI: 0,
+      };
+      gameweek.opponents.push({
+        name: teamById.get(match.opponent_team) ?? "—",
+        home: match.was_home,
+      });
+      gameweek.points += match.total_points;
+      gameweek.minutes += match.minutes;
+      gameweek.goals += match.goals_scored;
+      gameweek.assists += match.assists;
+      gameweek.xGI += (Number(match.expected_goals) || 0) + (Number(match.expected_assists) || 0);
+      historyByGameweek.set(match.round, gameweek);
+    }
+
     const grouped = new Map<
       number,
       { appearances: number; points: number; goals: number; assists: number; xGI: number }
@@ -674,19 +708,18 @@ export const getPlayerProfile = createServerFn({ method: "GET" })
         redCards: totals.redCards,
         saves: totals.saves,
       },
-      recent: [...summary.history]
-        .reverse()
-        .slice(0, 6)
-        .map((match) => ({
-          gameweek: match.round,
-          opponent: teamById.get(match.opponent_team) ?? "—",
-          home: match.was_home,
-          points: match.total_points,
-          minutes: match.minutes,
-          goals: match.goals_scored,
-          assists: match.assists,
-          xGI: (Number(match.expected_goals) || 0) + (Number(match.expected_assists) || 0),
-        })),
+      history: Array.from({ length: latestHistoryEvent }, (_, index) => {
+        const gameweek = latestHistoryEvent - index;
+        return historyByGameweek.get(gameweek) ?? {
+          gameweek,
+          opponents: [],
+          points: 0,
+          minutes: 0,
+          goals: 0,
+          assists: 0,
+          xGI: 0,
+        };
+      }),
       upcoming: upcomingGameweeks.map((gameweek) => ({
         gameweek,
         fixtures: summary.fixtures
@@ -730,15 +763,46 @@ export const getGwSummary = createServerFn({ method: "GET" })
     const event = bundle.events.find((e) => e.id === gw);
     if (!event) throw new Error("Không tìm thấy Gameweek");
 
-    const [live, boot] = await Promise.all([
+    const [live, boot, fixtures] = await Promise.all([
       fetchJson<{ elements: { id: number; stats: { total_points: number } }[] }>(
         `https://fantasy.premierleague.com/api/event/${gw}/live/`,
       ),
-      fetchJson<{ elements: ElementLite[] }>(
+      fetchJson<{
+        elements: ElementLite[];
+        teams: { id: number; short_name: string }[];
+      }>(
         "https://fantasy.premierleague.com/api/bootstrap-static/",
       ),
+      fetchJson<{
+        id: number;
+        team_h: number;
+        team_a: number;
+        team_h_score: number | null;
+        team_a_score: number | null;
+        kickoff_time: string | null;
+        started: boolean;
+        finished: boolean;
+        finished_provisional: boolean;
+      }[]>(`https://fantasy.premierleague.com/api/fixtures/?event=${gw}`),
     ]);
     const playerPoints = new Map(live.elements.map((el) => [el.id, el.stats.total_points]));
+    const teamNames = new Map(boot.teams.map((team) => [team.id, team.short_name]));
+    const gameweekFixtures: GwSummaryFixture[] = fixtures
+      .map((fixture) => ({
+        id: fixture.id,
+        homeTeam: teamNames.get(fixture.team_h) ?? "—",
+        awayTeam: teamNames.get(fixture.team_a) ?? "—",
+        homeScore: fixture.team_h_score,
+        awayScore: fixture.team_a_score,
+        kickoffTime: fixture.kickoff_time,
+        started: fixture.started,
+        finished: fixture.finished || fixture.finished_provisional,
+      }))
+      .sort((a, b) => {
+        if (!a.kickoffTime) return b.kickoffTime ? 1 : 0;
+        if (!b.kickoffTime) return -1;
+        return a.kickoffTime.localeCompare(b.kickoffTime);
+      });
 
     const teams: GwSummaryTeam[] = [];
     const playerOwners = new Map<number, GwSummaryPlayer["owners"]>();
@@ -860,14 +924,22 @@ export const getGwSummary = createServerFn({ method: "GET" })
       [...transferTeams].sort((a, b) => (a.transferGain ?? 0) - (b.transferGain ?? 0))[0] ?? null;
     const topPlayer =
       [...topCandidates].sort((a, b) => b.points - a.points)[0] ?? null;
-    const countTies = (
+    const collectTies = (
       selected: GwSummaryTeam | null,
       getValue: (team: GwSummaryTeam) => number | null,
       candidates: GwSummaryTeam[] = teams,
-    ) => {
-      if (!selected) return 0;
+    ): GwSummaryTeam[] => {
+      if (!selected) return [];
       const value = getValue(selected);
-      return candidates.filter((team) => getValue(team) === value).length;
+      return candidates.filter((team) => getValue(team) === value);
+    };
+    const tiedTeams = {
+      highest: collectTies(highest, (team) => team.gwPoints),
+      lowest: collectTies(lowest, (team) => team.gwPoints),
+      bestCaptain: collectTies(bestCaptain, (team) => team.captainPoints),
+      biggestBench: collectTies(biggestBench, (team) => team.benchPoints),
+      bestTransfer: collectTies(bestTransfer, (team) => team.transferGain, transferTeams),
+      worstTransfer: collectTies(worstTransfer, (team) => team.transferGain, transferTeams),
     };
 
     return {
@@ -883,19 +955,20 @@ export const getGwSummary = createServerFn({ method: "GET" })
       bestTransfer,
       worstTransfer,
       tieCounts: {
-        highest: countTies(highest, (team) => team.gwPoints),
-        lowest: countTies(lowest, (team) => team.gwPoints),
-        bestCaptain: countTies(bestCaptain, (team) => team.captainPoints),
-        biggestBench: countTies(biggestBench, (team) => team.benchPoints),
-        bestTransfer: transfersAvailable
-          ? countTies(bestTransfer, (team) => team.transferGain, transferTeams)
-          : null,
-        worstTransfer: transfersAvailable
-          ? countTies(worstTransfer, (team) => team.transferGain, transferTeams)
-          : null,
+        highest: tiedTeams.highest.length,
+        lowest: tiedTeams.lowest.length,
+        bestCaptain: tiedTeams.bestCaptain.length,
+        biggestBench: tiedTeams.biggestBench.length,
+        bestTransfer: transfersAvailable ? tiedTeams.bestTransfer.length : null,
+        worstTransfer: transfersAvailable ? tiedTeams.worstTransfer.length : null,
       },
       transfersAvailable,
       teams,
+      tiedTeams,
+      fixtures: gameweekFixtures,
+      leagueMatches: bundle.matches
+        .filter((match) => match.event === gw)
+        .sort((a, b) => a.entry_1_name.localeCompare(b.entry_1_name, "vi")),
     } satisfies GwSummary;
   });
 

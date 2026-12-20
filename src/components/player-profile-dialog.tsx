@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { getPlayerProfile } from "@/lib/fpl";
 import { PlayerPhoto } from "@/components/player-photo";
+import { Link } from "@tanstack/react-router";
 
 type PlayerProfile = Awaited<ReturnType<typeof getPlayerProfile>>;
 
@@ -25,6 +26,11 @@ export function PlayerProfileDialog({
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [historyPage, setHistoryPage] = useState(0);
+
+  useEffect(() => {
+    setHistoryPage(0);
+  }, [playerId]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -194,32 +200,103 @@ export function PlayerProfileDialog({
               )}
             </section>
 
-            <section className="player-profile-section">
+            <section className="player-profile-section player-history-section">
               <div className="player-profile-section-heading">
                 <div>
-                  <h3>6 vòng gần nhất</h3>
-                  <p>Điểm, phút thi đấu và đóng góp tấn công</p>
+                  <h3>Lịch sử tất cả vòng đấu</h3>
+                  <p>Điểm, đối thủ và thống kê của từng Gameweek · mới nhất trước</p>
                 </div>
+                <span>{profile.history.length} GW</span>
               </div>
-              {profile.recent.length ? (
-                <div className="player-recent-list">
-                  {profile.recent.map((match) => (
-                    <div className="player-recent-row" key={`${match.gameweek}-${match.opponent}`}>
-                      <strong>GW{match.gameweek}</strong>
-                      <span>{match.home ? "vs" : "@"} {match.opponent}</span>
-                      <small>{match.minutes}′ · {match.goals} bàn · {match.assists} kiến tạo</small>
-                      <b>{match.points}</b>
-                    </div>
-                  ))}
-                </div>
+              {profile.history.length ? (
+                <>
+                  <div className="manager-history-table-wrap">
+                    <table className="manager-history-table player-history-table">
+                      <thead>
+                        <tr>
+                          <th>Vòng</th>
+                          <th>Đối thủ</th>
+                          <th>Điểm</th>
+                          <th>Phút</th>
+                          <th>Bàn</th>
+                          <th>Kiến tạo</th>
+                          <th>xGI</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {profile.history
+                          .slice(historyPage * 5, historyPage * 5 + 5)
+                          .map((match) => (
+                            <tr key={match.gameweek}>
+                              <td>
+                                <Link
+                                  to="/gw-summary"
+                                  search={{ gw: match.gameweek }}
+                                  className="manager-data-link"
+                                >
+                                  <strong>GW{match.gameweek}</strong>
+                                  {match.opponents.length > 1 ? <small> · DGW</small> : null}
+                                </Link>
+                              </td>
+                              <td>
+                                {match.opponents.length
+                                  ? match.opponents.map((opponent) => `${opponent.home ? "vs" : "@"} ${opponent.name}`).join(" · ")
+                                  : "Nghỉ vòng này"}
+                              </td>
+                              <td className="manager-history-points">{match.points}</td>
+                              <td>{match.minutes}′</td>
+                              <td>{match.goals}</td>
+                              <td>{match.assists}</td>
+                              <td>{match.xGI.toFixed(2)}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <PlayerHistoryPagination
+                    page={historyPage}
+                    totalItems={profile.history.length}
+                    onPageChange={setHistoryPage}
+                  />
+                </>
               ) : (
-                <p className="player-profile-empty">Chưa có dữ liệu thi đấu.</p>
+                <p className="player-profile-empty">Chưa có dữ liệu gameweek.</p>
               )}
             </section>
           </>
         ) : null}
       </div>
     </dialog>
+  );
+}
+
+function PlayerHistoryPagination({
+  page,
+  totalItems,
+  onPageChange,
+}: {
+  page: number;
+  totalItems: number;
+  onPageChange: (page: number) => void;
+}) {
+  const pageCount = Math.ceil(totalItems / 5);
+  if (pageCount <= 1) return null;
+
+  const firstItem = page * 5 + 1;
+  const lastItem = Math.min(firstItem + 4, totalItems);
+  return (
+    <nav className="manager-pagination" aria-label="Phân trang lịch sử cầu thủ">
+      <span>Hiển thị {firstItem}–{lastItem} / {totalItems}</span>
+      <div>
+        <button type="button" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
+          ← Trước
+        </button>
+        <strong>Trang {page + 1} / {pageCount}</strong>
+        <button type="button" disabled={page >= pageCount - 1} onClick={() => onPageChange(page + 1)}>
+          Sau →
+        </button>
+      </div>
+    </nav>
   );
 }
 
