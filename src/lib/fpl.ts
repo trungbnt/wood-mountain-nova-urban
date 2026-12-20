@@ -46,6 +46,30 @@ export type LiveScore = {
   event: number;
   provisional: boolean;
   byEntry: Record<number, number>;
+  entries: Record<number, LiveEntry>;
+};
+
+export type LivePlayer = {
+  id: number;
+  name: string;
+  team: string;
+  position: "GKP" | "DEF" | "MID" | "FWD";
+  points: number;
+  minutes: number;
+  multiplier: number;
+  isCaptain: boolean;
+  isViceCaptain: boolean;
+  bench: boolean;
+};
+
+export type LiveEntry = {
+  points: number;
+  teamValue: number;
+  bank: number;
+  transfers: number | null;
+  transferCost: number;
+  chipsUsed: string[];
+  players: LivePlayer[];
 };
 
 export type LeagueBundle = {
@@ -126,7 +150,7 @@ async function loadBundle(): Promise<LeagueBundle> {
   return data;
 }
 
-async function loadLive(eventId: number, entries: number[]): Promise<LiveScore> {
+async function loadLive(eventId: number, entryIds: number[]): Promise<LiveScore> {
   const [live, fixtures, boot] = await Promise.all([
     fetchJson<{ elements: { id: number; stats: { total_points: number; minutes: number } }[] }>(
       `https://fantasy.premierleague.com/api/event/${eventId}/live/`,
@@ -134,7 +158,10 @@ async function loadLive(eventId: number, entries: number[]): Promise<LiveScore> 
     fetchJson<{ team_h: number; team_a: number; started: boolean; finished: boolean }[]>(
       `https://fantasy.premierleague.com/api/fixtures/?event=${eventId}`,
     ),
-    fetchJson<{ elements: { id: number; team: number }[] }>(
+    fetchJson<{
+      elements: { id: number; team: number; web_name: string; element_type: number }[];
+      teams: { id: number; short_name: string }[];
+    }>(
       "https://fantasy.premierleague.com/api/bootstrap-static/",
     ),
   ]);
@@ -144,6 +171,9 @@ async function loadLive(eventId: number, entries: number[]): Promise<LiveScore> 
     pts.set(el.id, { points: el.stats.total_points, minutes: el.stats.minutes });
   }
   const teamOf = new Map(boot.elements.map((e) => [e.id, e.team]));
+  const teamName = new Map(boot.teams.map((team) => [team.id, team.short_name]));
+  const elementName = new Map(boot.elements.map((element) => [element.id, element.web_name]));
+  const elementType = new Map(boot.elements.map((element) => [element.id, element.element_type]));
   const fxByTeam = new Map<number, { started: boolean; finished: boolean }[]>();
   for (const f of fixtures) {
     for (const t of [f.team_h, f.team_a]) {
@@ -161,24 +191,45 @@ async function loadLive(eventId: number, entries: number[]): Promise<LiveScore> 
   };
 
   const byEntry: Record<number, number> = {};
+  const entryData: Record<number, LiveEntry> = {};
   const chunkSize = 5;
-  for (let i = 0; i < entries.length; i += chunkSize) {
-    const slice = entries.slice(i, i + chunkSize);
+  for (let i = 0; i < entryIds.length; i += chunkSize) {
+    const slice = entryIds.slice(i, i + chunkSize);
     const packs = await Promise.all(
       slice.map(async (entry) => {
         try {
-          const body = await fetchJson<{
-            picks: { element: number; position: number; multiplier: number }[];
-          }>(`https://fantasy.premierleague.com/api/entry/${entry}/event/${eventId}/picks/`);
-          return { entry, picks: body.picks };
+          const [body, history] = await Promise.all([
+            fetchJson<{
+              entry_history: {
+                event: number;
+                event_transfers: number;
+                event_transfers_cost: number;
+                value: number;
+                bank: number;
+              };
+              picks: { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean }[];
+            }>(`https://fantasy.premierleague.com/api/entry/${entry}/event/${eventId}/picks/`),
+            fetchJson<{ chips: { name: string; event: number }[] }>(
+              `https://fantasy.premierleague.com/api/entry/${entry}/history/`,
+            ).catch(() => ({ chips: [] })),
+          ]);
+          return { entry, body, chips: history.chips };
         } catch {
-          return { entry, picks: [] as { element: number; position: number; multiplier: number }[] };
+          return {
+            entry,
+            body: {
+              entry_history: { event: eventId, event_transfers: 0, event_transfers_cost: 0, value: 0, bank: 0 },
+              picks: [] as { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean }[],
+            },
+            chips: [] as { name: string; event: number }[],
+          };
         }
       }),
     );
     for (const pack of packs) {
-      const xi = pack.picks.filter((p) => p.position <= 11);
-      const bench = pack.picks.filter((p) => p.position > 11).sort((a, b) => a.position - b.position);
+      const picks = pack.body.picks;
+      const xi = picks.filter((p) => p.position <= 11);
+      const bench = picks.filter((p) => p.position > 11).sort((a, b) => a.position - b.position);
       const active = xi.map((p) => ({ ...p }));
       for (const slot of active) {
         if (!didNotPlay(slot.element)) continue;
@@ -188,10 +239,36 @@ async function loadLive(eventId: number, entries: number[]): Promise<LiveScore> 
         bench.splice(bench.indexOf(sub), 1);
       }
       byEntry[pack.entry] = active.reduce((sum, p) => sum + (pts.get(p.element)?.points ?? 0) * (p.multiplier || 1), 0);
+      const positionName = (type: number): LivePlayer["position"] =>
+        type === 1 ? "GKP" : type === 2 ? "DEF" : type === 3 ? "MID" : "FWD";
+      const toPlayer = (pick: { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean }, isBench: boolean): LivePlayer => ({
+        id: pick.element,
+        name: elementName.get(pick.element) ?? `Player ${pick.element}`,
+        team: teamName.get(teamOf.get(pick.element) ?? -1) ?? "—",
+        position: positionName(elementType.get(pick.element) ?? 4),
+        points: pts.get(pick.element)?.points ?? 0,
+        minutes: pts.get(pick.element)?.minutes ?? 0,
+        multiplier: pick.multiplier || 1,
+        isCaptain: pick.is_captain,
+        isViceCaptain: pick.is_vice_captain,
+        bench: isBench,
+      });
+      entryData[pack.entry] = {
+        points: byEntry[pack.entry],
+        teamValue: (pack.body.entry_history.value ?? 0) / 10,
+        bank: (pack.body.entry_history.bank ?? 0) / 10,
+        transfers: pack.body.entry_history.event_transfers ?? null,
+        transferCost: pack.body.entry_history.event_transfers_cost ?? 0,
+        chipsUsed: pack.chips.filter((chip) => chip.event <= eventId).map((chip) => chip.name),
+        players: [
+          ...active.map((pick) => toPlayer(pick, false)),
+          ...bench.map((pick) => toPlayer(pick, true)),
+        ],
+      };
     }
   }
 
-  return { event: eventId, provisional: true, byEntry };
+  return { event: eventId, provisional: true, byEntry, entries: entryData };
 }
 
 export const getLeague = createServerFn({ method: "GET" }).handler(async () => {

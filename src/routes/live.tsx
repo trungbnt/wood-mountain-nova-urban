@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getLeague } from "@/lib/fpl";
+import { ChevronDown, RefreshCw, Wallet } from "lucide-react";
+import { getLeague, type LiveEntry, type LivePlayer } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
 
 export const Route = createFileRoute("/live")({
@@ -27,65 +28,246 @@ function Live() {
 
   return (
     <Shell updated={data.updatedAt}>
-      <p className="text-xs font-semibold tracking-[0.16em] text-primary">LIVE H2H</p>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-4xl">Vòng đấu</h1>
-        {data.live ? (
-          <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-fg">
-            Tự động · FPL live mỗi 30 giây
-          </span>
-        ) : (
-          <span className="text-xs text-muted">Điểm chính thức từ API FPL</span>
-        )}
+      <div className="live-head">
+        <div>
+          <p className="live-kicker">MUSVN · {liveOn ? "Live H2H" : "Điểm chính thức"}</p>
+          <h1>Vòng đấu</h1>
+        </div>
+        <div className="live-controls">
+          {liveOn ? (
+            <span className="live-status"><RefreshCw /> Tự động 30 giây</span>
+          ) : (
+            <span className="live-status muted">FPL chính thức</span>
+          )}
+          <div className="live-picker-wrap">
+            <select
+              aria-label="Chọn vòng đấu"
+              value={gw}
+              onChange={(event) => setGw(Number(event.target.value))}
+              className="live-picker"
+            >
+              {played.map((id) => <option key={id} value={id}>GW{id}</option>)}
+            </select>
+            <ChevronDown />
+          </div>
+        </div>
       </div>
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
-        {played.map((id) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setGw(id)}
-            className={`h-10 shrink-0 rounded-full px-4 text-sm font-medium ${
-              gw === id ? "bg-primary text-primary-fg" : "border border-line bg-surface"
-            }`}
-          >
-            GW{id}
-          </button>
-        ))}
-      </div>
-      {liveOn ? (
-        <p className="mt-2 text-sm text-muted">
-          Điểm tạm tính từ đội hình × live points (có auto-sub đơn giản khi trận đã kết thúc mà cầu thủ không ra sân). Chip captain đã nhân hệ số.
-        </p>
-      ) : null}
-      <ul className="mt-4 grid gap-3">
+      <ul className="live-matches">
         {rows.map((m) => {
           const p1 = liveOn ? (data.live?.byEntry[m.entry_1_entry] ?? m.entry_1_points) : m.entry_1_points;
           const p2 = liveOn ? (data.live?.byEntry[m.entry_2_entry] ?? m.entry_2_points) : m.entry_2_points;
-          const homeWin = p1 > p2;
-          const awayWin = p2 > p1;
+          const e1 = data.live?.entries[m.entry_1_entry];
+          const e2 = data.live?.entries[m.entry_2_entry];
           return (
             <li
               key={m.id}
-              className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-card border border-line bg-surface px-4 py-4"
+              className="live-match"
             >
-              <div className={homeWin ? "font-semibold" : "text-muted"}>
-                <div>{m.entry_1_name}</div>
-                <div className="text-xs">{m.entry_1_player_name}</div>
-              </div>
-              <div className="rounded-xl bg-bg px-3 py-2 text-center font-display text-2xl tabular-nums">
-                {p1}
-                <span className="mx-1 text-muted">–</span>
-                {p2}
-              </div>
-              <div className={`text-right ${awayWin ? "font-semibold" : "text-muted"}`}>
-                <div>{m.entry_2_name}</div>
-                <div className="text-xs">{m.entry_2_player_name}</div>
-              </div>
+              <MatchMeta
+                leftName={m.entry_1_name}
+                rightName={m.entry_2_name}
+                left={e1}
+                right={e2}
+                leftPoints={p1}
+                rightPoints={p2}
+              />
+              {e1 && e2 ? <LineupComparison left={e1} right={e2} /> : null}
             </li>
           );
         })}
         {rows.length === 0 ? <li className="text-sm text-muted">Chưa có cặp đấu cho vòng này.</li> : null}
       </ul>
     </Shell>
+  );
+}
+
+function MatchMeta({
+  leftName,
+  rightName,
+  left,
+  right,
+  leftPoints,
+  rightPoints,
+}: {
+  leftName: string;
+  rightName: string;
+  left?: LiveEntry;
+  right?: LiveEntry;
+  leftPoints: number;
+  rightPoints: number;
+}) {
+  return (
+    <>
+      <div className="live-team-meta">
+        <div>
+          <strong>{leftName}</strong>
+          <span>£{left?.teamValue.toFixed(1) ?? "—"}m</span>
+        </div>
+        <div className="live-metric-label"><Wallet /> Trong ngân sách</div>
+        <div className="live-team-meta-right">
+          <strong>{rightName}</strong>
+          <span>£{right?.teamValue.toFixed(1) ?? "—"}m</span>
+        </div>
+      </div>
+      <div className="live-value-grid">
+        <div>
+          <strong>£{left?.bank.toFixed(1) ?? "0.0"}m</strong>
+        </div>
+        <div className="live-score">
+          <b>{leftPoints}</b>
+          <span>–</span>
+          <b>{rightPoints}</b>
+        </div>
+        <div>
+          <strong>£{right?.bank.toFixed(1) ?? "0.0"}m</strong>
+        </div>
+      </div>
+      <div className="live-team-value-grid">
+        <span>Giá trị đội hình</span>
+        <ChipRow left={left} right={right} />
+        <span>Giá trị đội hình</span>
+      </div>
+    </>
+  );
+}
+
+function ChipRow({ left, right }: { left?: LiveEntry; right?: LiveEntry }) {
+  const chipCode: Record<string, string> = {
+    freehit: "FH",
+    free_hit: "FH",
+    wildcard: "WC",
+    bboost: "BB",
+    bench_boost: "BB",
+    triplecaptain: "TC",
+    triple_captain: "TC",
+    "3xc": "3XC",
+  };
+  const leftChips = left?.chipsUsed.map((chip) => chipCode[chip] ?? chip).join(" ") ?? "";
+  const rightChips = right?.chipsUsed.map((chip) => chipCode[chip] ?? chip).join(" ") ?? "";
+  return (
+    <div className="live-chip-row" title="Chip đã dùng">
+      <span>{leftChips || "—"}</span>
+      <small>Chip đã dùng</small>
+      <span>{rightChips || "—"}</span>
+    </div>
+  );
+}
+
+function LineupComparison({ left, right }: { left: LiveEntry; right: LiveEntry }) {
+  const leftStarting = left.players.filter((player) => !player.bench);
+  const rightStarting = right.players.filter((player) => !player.bench);
+  const leftBench = left.players.filter((player) => player.bench);
+  const rightBench = right.players.filter((player) => player.bench);
+  const leftIds = new Set(leftStarting.map((player) => player.id));
+  const rightIds = new Set(rightStarting.map((player) => player.id));
+  const common = leftStarting.filter((player) => rightIds.has(player.id));
+  const leftDifferent = leftStarting.filter((player) => !rightIds.has(player.id));
+  const rightDifferent = rightStarting.filter((player) => !leftIds.has(player.id));
+  const differentCount = leftDifferent.length + rightDifferent.length;
+  const benchCommonCount = leftBench.filter((leftPlayer) =>
+    rightBench.some((rightPlayer) => rightPlayer.id === leftPlayer.id),
+  ).length;
+
+  return (
+    <div className="live-lineups">
+      <SectionTitle tone="pink" label={`Cầu thủ khác nhau (${differentCount} / 11)`} />
+      {buildDifferenceRows(leftDifferent, rightDifferent).map((row, index) => (
+        <PlayerPair key={`${row.left?.id ?? "l"}-${row.right?.id ?? "r"}-${index}`} left={row.left} right={row.right} />
+      ))}
+
+      <SectionTitle tone="green" label={`Cầu thủ chung (${common.length} / 11)`} />
+      {common.map((player) => (
+        <PlayerPair
+          key={player.id}
+          left={player}
+          right={rightStarting.find((rightPlayer) => rightPlayer.id === player.id)}
+          common
+        />
+      ))}
+
+      <SectionTitle tone="green" label={`Cầu thủ dự bị (${benchCommonCount} / 4 chung)`} />
+      {buildBenchRows(leftBench, rightBench).map((row, index) => (
+        <PlayerPair
+          key={`${row.left?.id ?? "l"}-${row.right?.id ?? "r"}-${index}`}
+          left={row.left}
+          right={row.right}
+          bench
+        />
+      ))}
+    </div>
+  );
+}
+
+function buildDifferenceRows(left: LivePlayer[], right: LivePlayer[]) {
+  const total = Math.max(left.length, right.length);
+  return Array.from({ length: total }, (_, index) => ({
+    left: left[index],
+    right: right[index],
+  }));
+}
+
+function buildBenchRows(left: LivePlayer[], right: LivePlayer[]) {
+  const total = Math.max(left.length, right.length);
+  return Array.from({ length: total }, (_, index) => ({
+    left: left[index],
+    right: right[index],
+  }));
+}
+
+function SectionTitle({ tone, label }: { tone: "pink" | "green"; label: string }) {
+  return <h2 className={`live-section-title ${tone}`}>{label}</h2>;
+}
+
+function PlayerPair({
+  left,
+  right,
+  common = false,
+  bench = false,
+}: {
+  left?: LivePlayer;
+  right?: LivePlayer;
+  common?: boolean;
+  bench?: boolean;
+}) {
+  return (
+    <div className={`live-player-row ${bench ? "bench" : ""}`}>
+      <PlayerSide player={left} align="left" />
+      <div className="live-player-score">
+        {common ? (
+          <>
+            <strong>{left ? left.points * left.multiplier : 0}</strong>
+            <strong>{right ? right.points * right.multiplier : 0}</strong>
+          </>
+        ) : (
+          <>
+            <strong>{left ? left.points * left.multiplier : 0}</strong>
+            <strong>{right ? right.points * right.multiplier : 0}</strong>
+          </>
+        )}
+      </div>
+      <PlayerSide player={right} align="right" />
+    </div>
+  );
+}
+
+function PlayerSide({ player, align }: { player?: LivePlayer; align: "left" | "right" }) {
+  if (!player) return <div className={`live-player-empty ${align}`} />;
+  return (
+    <div className={`live-player ${align}`}>
+      <div className="live-avatar">
+        <span>{player.name.slice(0, 1)}</span>
+        {player.isCaptain ? <b className="live-c">C</b> : null}
+        {player.isViceCaptain ? <b className="live-v">V</b> : null}
+      </div>
+      <div className="live-player-copy">
+        <strong>{player.name}</strong>
+        <div>
+          <span className={`live-position ${player.position.toLowerCase()}`}>{player.position}</span>
+          <span>{player.team}</span>
+          {player.minutes > 0 ? <span className="live-minute">● {player.minutes}'</span> : null}
+        </div>
+        {player.multiplier > 1 ? <em>{player.multiplier}×</em> : null}
+      </div>
+    </div>
   );
 }
