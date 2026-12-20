@@ -322,6 +322,8 @@ export type TeamDash = {
   history: { event: number; points: number; total_points: number; rank: number; event_transfers: number; event_transfers_cost: number; points_on_bench: number }[];
   chips: { name: string; event: number }[];
   picks: Pick[];
+  automaticSubs: { element_in: number; element_out: number }[];
+  playerScores: Record<number, { points: number; minutes: number }>;
   gw: number;
   players: Record<number, ElementLite>;
 };
@@ -388,7 +390,7 @@ export const getTeam = createServerFn({ method: "GET" })
       [...bundle.events].reverse().find((e) => e.finished)?.id ??
       1;
 
-    const [entry, history, picks, boot] = await Promise.all([
+    const [entry, history, picks, boot, live] = await Promise.all([
       fetchJson<TeamDash["entry"]>(
         `https://fantasy.premierleague.com/api/entry/${data.entryId}/`,
       ),
@@ -396,16 +398,23 @@ export const getTeam = createServerFn({ method: "GET" })
         current: TeamDash["history"];
         chips: TeamDash["chips"];
       }>(`https://fantasy.premierleague.com/api/entry/${data.entryId}/history/`),
-      fetchJson<{ picks: Pick[] }>(
+      fetchJson<{
+        picks: Pick[];
+        automatic_subs?: { element_in: number; element_out: number }[];
+      }>(
         `https://fantasy.premierleague.com/api/entry/${data.entryId}/event/${current}/picks/`,
       ),
       fetchJson<{ elements: ElementLite[] }>(
         "https://fantasy.premierleague.com/api/bootstrap-static/",
       ),
+      fetchJson<{
+        elements: { id: number; stats: { total_points: number; minutes: number } }[];
+      }>(`https://fantasy.premierleague.com/api/event/${current}/live/`),
     ]);
 
     const wanted = new Set(picks.picks.map((p) => p.element));
     const players: Record<number, ElementLite> = {};
+    const playerScores: TeamDash["playerScores"] = {};
     for (const el of boot.elements) {
       if (wanted.has(el.id)) {
         players[el.id] = {
@@ -418,12 +427,22 @@ export const getTeam = createServerFn({ method: "GET" })
         };
       }
     }
+    for (const element of live.elements) {
+      if (wanted.has(element.id)) {
+        playerScores[element.id] = {
+          points: element.stats.total_points,
+          minutes: element.stats.minutes,
+        };
+      }
+    }
 
     return {
       entry,
       history: history.current,
       chips: history.chips,
       picks: picks.picks,
+      automaticSubs: picks.automatic_subs ?? [],
+      playerScores,
       gw: current,
       players,
     } satisfies TeamDash;
