@@ -53,7 +53,7 @@ function AchievementsPage() {
                 </div>
               ))}
             </div>
-          ) : <Empty>No completed Gameweek results are available yet.</Empty>}
+          ) : <Empty>Chưa có vòng đấu nào kết thúc để chốt giải.</Empty>}
           <p className="mt-4 text-xs leading-relaxed text-muted">
             Nếu bằng điểm FPL, ưu tiên đội có thứ hạng H2H mùa hiện tại cao hơn. Tổng GW và tổng tiền có thể thay đổi nếu BTC áp dụng tiêu chí phụ khác.
           </p>
@@ -67,7 +67,7 @@ function AchievementsPage() {
                 <div key={serie.serie} className="rounded-xl bg-bg p-3 sm:px-4">
                   <div className="flex items-center justify-between gap-3">
                     <strong className="text-sm">Serie {serie.serie} · GW{serie.from}–{serie.to}</strong>
-                    <span className="text-[11px] text-muted">H2H pts</span>
+                    <span className="text-[11px] text-muted">Điểm H2H</span>
                   </div>
                   <div className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2">
                     <Place rank="1" team={serie.first} points={serie.firstPoints} prize={awardAmounts.serieFirst} />

@@ -147,7 +147,7 @@ function TeamPage() {
             <div className="manager-identity">
               <div className="manager-crest" aria-hidden="true">{teamInitials || "FPL"}</div>
               <div className="manager-identity-copy">
-                <p className="manager-eyebrow">MUSVN · MANAGER DASHBOARD</p>
+                <p className="manager-eyebrow">MUSVN · TRANG ĐỘI</p>
                 <h1>{team.entry.name}</h1>
                 <p className="manager-owner">
                   {team.entry.player_first_name} {team.entry.player_last_name}
@@ -196,7 +196,7 @@ function TeamPage() {
           <a href="#team-h2h-upcoming">H2H sắp tới</a>
           <a href="#team-h2h">Đối đầu H2H</a>
           <a href="#team-fixtures">Lịch thi đấu</a>
-          <a href="#team-chips">Chips & thay người</a>
+          <a href="#team-chips">Chip và thay người</a>
         </nav>
 
         <section id="team-squad" className="manager-section">
@@ -280,7 +280,7 @@ function TeamPage() {
                 <strong className="manager-big-score">{team.entry.summary_event_points}</strong>
                 <div className="manager-score-breakdown">
                   <span>Hạng GW<strong>{formatFplNumber(team.entry.summary_event_rank)}</strong></span>
-                  <span>Hits<strong>{currentHistory?.event_transfers_cost ? `-${currentHistory.event_transfers_cost}` : "0"}</strong></span>
+                  <span>Điểm phạt chuyển nhượng<strong>{currentHistory?.event_transfers_cost ? `-${currentHistory.event_transfers_cost}` : "0"}</strong></span>
                   <span>Dự bị<strong>{currentHistory?.points_on_bench ?? 0}</strong></span>
                 </div>
               </div>
@@ -338,7 +338,7 @@ function TeamPage() {
         <section id="team-form" className="manager-section manager-history-section">
           <div className="manager-section-heading">
             <div>
-              <p className="manager-eyebrow">SEASON FORM</p>
+              <p className="manager-eyebrow">THÀNH TÍCH MÙA</p>
               <h2>Lịch sử gameweek</h2>
               <p>{historyRounds.length} vòng đã ghi nhận · sắp xếp từ vòng mới nhất.</p>
             </div>
@@ -351,9 +351,9 @@ function TeamPage() {
                   <th>Điểm GW</th>
                   <th>Dự bị</th>
                   <th>Chuyển nhượng</th>
-                  <th>Hits</th>
+                  <th>Điểm phạt</th>
                   <th>Tổng điểm</th>
-                  <th>Rank GW</th>
+                  <th>Hạng GW</th>
                 </tr>
               </thead>
               <tbody>
@@ -458,7 +458,7 @@ function TeamPage() {
         <section id="team-h2h-upcoming" className="manager-section manager-history-section">
           <div className="manager-section-heading">
             <div>
-              <p className="manager-eyebrow">UPCOMING HEAD-TO-HEAD</p>
+              <p className="manager-eyebrow">ĐỐI ĐẦU SẮP TỚI</p>
               <h2>Lịch thi đấu H2H</h2>
               <p>
                 {team.upcomingH2h.length
@@ -473,8 +473,8 @@ function TeamPage() {
                 <tr>
                   <th>Vòng</th>
                   <th>Đối thủ</th>
-                  <th>Expected point · bạn</th>
-                  <th>Expected point · đối thủ</th>
+                  <th>Điểm dự kiến · đội bạn</th>
+                  <th>Điểm dự kiến · đối thủ</th>
                 </tr>
               </thead>
               <tbody>
@@ -510,14 +510,14 @@ function TeamPage() {
             pageSize={3}
           />
           <p className="manager-data-note">
-            Expected point là ước tính dựa trên đội hình đã chốt và mô hình dự điểm của FPL Tools; vòng chưa có dữ liệu hiển thị –.
+            Điểm dự kiến là ước tính dựa trên đội hình và mô hình dự báo; vòng chưa có dữ liệu sẽ hiển thị —.
           </p>
         </section>
 
         <section id="team-h2h" className="manager-section manager-history-section">
           <div className="manager-section-heading">
             <div>
-              <p className="manager-eyebrow">HEAD-TO-HEAD</p>
+              <p className="manager-eyebrow">LỊCH SỬ ĐỐI ĐẦU</p>
               <h2>Lịch sử đối đầu</h2>
               <p>{h2hMatches.length} trận H2H đã hoàn tất · sắp xếp từ vòng mới nhất.</p>
             </div>
@@ -589,7 +589,7 @@ function TeamPage() {
         <section id="team-fixtures" className="manager-section manager-history-section">
           <div className="manager-section-heading">
             <div>
-              <p className="manager-eyebrow">UPCOMING GAMEWEEKS</p>
+              <p className="manager-eyebrow">CÁC VÒNG SẮP TỚI</p>
               <h2>Lịch thi đấu</h2>
               <p>
                 {team.upcoming.length
@@ -621,7 +621,7 @@ function TeamPage() {
                         return (
                         <div className="manager-fixture-row" key={fixture.id}>
                           <div className="manager-fixture-match">
-                            <strong>{fixture.homeTeam} <span>vs</span> {fixture.awayTeam}</strong>
+                            <strong>{fixture.homeTeam} <span>gặp</span> {fixture.awayTeam}</strong>
                             <small>{formatVietnamDateTime(fixture.kickoffTime)}</small>
                           </div>
                           <div className="manager-fixture-players" aria-label="Cầu thủ trong trận">
@@ -651,7 +651,7 @@ function TeamPage() {
                                 <span
                                   className={`manager-fixture-player ${difficultyClass}`}
                                   key={`${fixture.id}-${player.id}`}
-                                  aria-label={`${player.name}, ${player.home ? "sân nhà" : "sân khách"}, expected point ${formatExpectedPoints(expectedPoints)}, độ khó ${difficulty ?? "chưa có"}`}
+                                  aria-label={`${player.name}, ${player.home ? "sân nhà" : "sân khách"}, điểm dự kiến ${formatExpectedPoints(expectedPoints)}, độ khó ${difficulty ?? "chưa có"}`}
                                   title={`Độ khó FDR ${difficulty ?? "chưa có dữ liệu"}`}
                                 >
                                   <span className="manager-fixture-player-name">{player.name}</span>

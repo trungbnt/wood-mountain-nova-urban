@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Award,
+  CalendarDays,
   ChevronDown,
   Crown,
   Skull,
@@ -73,6 +74,46 @@ function GwSummaryPage() {
       ? "Đang diễn ra"
       : "Sắp diễn ra";
 
+  if (data.upcoming) {
+    return (
+      <Shell>
+        <div className="gw-summary-head">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">MUSVN · TỔNG KẾT VÒNG</p>
+            <h1 className="gw-title"><span>Tổng kết</span><strong>Vòng đấu</strong></h1>
+          </div>
+          <div className="gw-picker-wrap">
+            <select aria-label="Chọn Gameweek" value={gw} disabled={loading} onChange={(e) => void selectGw(Number(e.target.value))} className="gw-picker">
+              {Array.from({ length: 38 }, (_, i) => i + 1).map((id) => <option key={id} value={id}>GW{id}</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none size-4" />
+          </div>
+        </div>
+        <div className="gw-meta"><span>{date}</span><span className="gw-meta-line" /><span>MUSVN Premier League</span><strong>GW{gw}</strong></div>
+        <section className="gw-upcoming-notice" aria-live="polite">
+          <CalendarDays className="size-8 shrink-0" aria-hidden="true" />
+          <div>
+            <h2>Gameweek này chưa diễn ra</h2>
+            <p>Điểm số và các thành tích sẽ xuất hiện sau khi trận đấu đầu tiên bắt đầu. Hẹn bạn quay lại vào ngày {date} nhé!</p>
+          </div>
+        </section>
+        {data.fixtures.length ? (
+          <section className="gw-fixtures" aria-label={`Lịch thi đấu Gameweek ${gw}`}>
+            <div className="gw-fixtures-heading"><div><p className="gw-fixtures-kicker">PREMIER LEAGUE · GAMEWEEK {gw}</p><h2>Lịch thi đấu</h2></div><span>{data.fixtures.length} trận</span></div>
+            <div className="gw-fixtures-grid">
+              {data.fixtures.map((fixture) => (
+                <article className="gw-fixture-card" key={fixture.id}>
+                  <div className="gw-fixture-match"><strong>{fixture.homeTeam}</strong><span className="gw-fixture-score">VS</span><strong>{fixture.awayTeam}</strong></div>
+                  <div className="gw-fixture-meta"><span className="gw-fixture-status">Sắp diễn ra</span><time>{formatKickoff(fixture.kickoffTime)}</time></div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </Shell>
+    );
+  }
+
   return (
     <Shell>
       <div className="gw-summary-head">
@@ -81,8 +122,8 @@ function GwSummaryPage() {
             MUSVN · {completed}
           </p>
           <h1 className="gw-title">
-            <span>Gameweek</span>
-            <strong>Summary</strong>
+            <span>Tổng kết</span>
+            <strong>Vòng đấu</strong>
           </h1>
         </div>
         <div className="gw-picker-wrap">
@@ -111,13 +152,13 @@ function GwSummaryPage() {
       <section className="gw-top-card">
         <PlayerPhoto
           photo={data.topPlayer?.photo}
-          name={data.topPlayer?.name ?? "Top player"}
+          name={data.topPlayer?.name ?? "Cầu thủ"}
           className="gw-player-photo"
           loading="eager"
         />
         <div className="gw-top-copy">
-          <p><Award className="size-4" /> Top player this GW</p>
-          <h2>{data.topPlayer?.name ?? "Chưa có dữ liệu"}</h2>
+          <p><Award className="size-4" /> Cầu thủ ghi nhiều điểm nhất vòng</p>
+          <h2>{data.topPlayer?.name ?? "Chưa có cầu thủ ghi điểm"}</h2>
           {data.topPlayer ? (
             <div className="gw-owner-list">
               {data.topPlayer.owners.map((owner) => owner.manager).join(", ")}
@@ -126,7 +167,7 @@ function GwSummaryPage() {
         </div>
         <div className="gw-top-score">
           <strong>{data.topPlayer?.points ?? 0}</strong>
-          <span>PTS</span>
+          <span>điểm</span>
         </div>
       </section>
 
@@ -134,68 +175,68 @@ function GwSummaryPage() {
         <StatCard
           icon={<Trophy />}
           tone="gold"
-          label="Highest"
+          label="Điểm cao nhất"
           value={data.highest?.gwPoints}
-          unit="pts"
+          unit="điểm"
           team={data.highest}
           tieCount={data.tieCounts.highest}
-          onShowManagers={() => setManagerDialog({ title: "Highest", teams: data.tiedTeams.highest })}
+          onShowManagers={() => setManagerDialog({ title: "Điểm cao nhất", teams: data.tiedTeams.highest })}
         />
         <StatCard
           icon={<Skull />}
           tone="red"
-          label="Lowest"
+          label="Điểm thấp nhất"
           value={data.lowest?.gwPoints}
-          unit="pts"
+          unit="điểm"
           team={data.lowest}
           tieCount={data.tieCounts.lowest}
-          onShowManagers={() => setManagerDialog({ title: "Lowest", teams: data.tiedTeams.lowest })}
+          onShowManagers={() => setManagerDialog({ title: "Điểm thấp nhất", teams: data.tiedTeams.lowest })}
         />
         <StatCard
           icon={<Crown />}
           tone="blue"
-          label="Best captain"
+          label="Đội trưởng hiệu quả nhất"
           value={data.bestCaptain?.captainPoints}
-          unit="cap pts"
+          unit="điểm đội trưởng"
           team={data.bestCaptain}
           detail={data.bestCaptain?.captainName}
           detailPhoto={data.bestCaptain?.captainPhoto}
           tieCount={data.tieCounts.bestCaptain}
-          onShowManagers={() => setManagerDialog({ title: "Best captain", teams: data.tiedTeams.bestCaptain })}
+          onShowManagers={() => setManagerDialog({ title: "Đội trưởng hiệu quả nhất", teams: data.tiedTeams.bestCaptain })}
         />
         <StatCard
           icon={<Sofa />}
           tone="violet"
-          label="Biggest bench"
+          label="Điểm dự bị cao nhất"
           value={data.biggestBench?.benchPoints}
-          unit="pts"
+          unit="điểm"
           team={data.biggestBench}
           tieCount={data.tieCounts.biggestBench}
-          onShowManagers={() => setManagerDialog({ title: "Biggest bench", teams: data.tiedTeams.biggestBench })}
+          onShowManagers={() => setManagerDialog({ title: "Điểm dự bị cao nhất", teams: data.tiedTeams.biggestBench })}
         />
         <StatCard
           icon={<TrendingUp />}
           tone="green"
-          label="Best transfer"
+          label="Chuyển nhượng hiệu quả nhất"
           value={data.bestTransfer?.transferGain}
-          unit="transfer pts"
+          unit="điểm chênh lệch"
           team={data.bestTransfer}
-          detail={data.bestTransfer ? `${data.bestTransfer.transferCount} transfer${data.bestTransfer.transferCount === 1 ? "" : "s"}` : undefined}
+          detail={data.bestTransfer ? `${data.bestTransfer.transferCount} lượt chuyển nhượng` : undefined}
           tieCount={data.tieCounts.bestTransfer}
           unavailable={!data.transfersAvailable}
-          onShowManagers={() => setManagerDialog({ title: "Best transfer", teams: data.tiedTeams.bestTransfer })}
+          onShowManagers={() => setManagerDialog({ title: "Chuyển nhượng hiệu quả nhất", teams: data.tiedTeams.bestTransfer })}
         />
         <StatCard
           icon={<TrendingDown />}
           tone="orange"
-          label="Worst transfer"
+          label="Chuyển nhượng kém hiệu quả nhất"
           value={data.worstTransfer?.transferGain}
-          unit="transfer pts"
+          unit="điểm chênh lệch"
           team={data.worstTransfer}
-          detail={data.worstTransfer ? `${data.worstTransfer.transferCount} transfer${data.worstTransfer.transferCount === 1 ? "" : "s"}` : undefined}
+          detail={data.worstTransfer ? `${data.worstTransfer.transferCount} lượt chuyển nhượng` : undefined}
           tieCount={data.tieCounts.worstTransfer}
           unavailable={!data.transfersAvailable}
-          onShowManagers={() => setManagerDialog({ title: "Worst transfer", teams: data.tiedTeams.worstTransfer })}
+          onShowManagers={() => setManagerDialog({ title: "Chuyển nhượng kém hiệu quả nhất", teams: data.tiedTeams.worstTransfer })}
         />
       </section>
 
@@ -300,7 +341,7 @@ function GwSummaryPage() {
       <section className="gw-ranking">
         <div className="gw-ranking-head">
           <h2>Điểm từng team</h2>
-          <Link to="/live">Xem Live H2H</Link>
+          <Link to="/live">Xem đối đầu trực tiếp</Link>
         </div>
         <div className="gw-ranking-grid">
           {[...data.teams]
@@ -341,12 +382,12 @@ function GwSummaryPage() {
               <div>
                 <p>GAMEWEEK {gw} · MANAGERS</p>
                 <h2 id="gw-managers-dialog-title">{managerDialog.title}</h2>
-                <span>{managerDialog.teams.length} managers cùng đạt thành tích này</span>
+                <span>{managerDialog.teams.length} đội cùng đạt thành tích này</span>
               </div>
               <button
                 type="button"
                 className="gw-managers-dialog-close"
-                aria-label="Đóng danh sách managers"
+                aria-label="Đóng danh sách đội"
                 onClick={() => setManagerDialog(null)}
               >
                 <X aria-hidden="true" />
@@ -450,10 +491,10 @@ function StatCard({
               aria-haspopup="dialog"
               onClick={onShowManagers}
             >
-              {tieCount} managers
+              {tieCount} đội
             </button>
           ) : (
-            <span className="gw-stat-tie-count">1 manager</span>
+            <span className="gw-stat-tie-count">1 đội</span>
           )
         ) : null}
       </div>

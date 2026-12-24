@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Trophy, Swords, ScrollText, Star, BarChart3, ArrowLeftRight, Award } from "lucide-react";
+import { Trophy, Swords, ScrollText, Star, BarChart3, ArrowLeftRight } from "lucide-react";
 import { getLeague } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
 import { currentSerie } from "@/lib/series";
@@ -62,7 +62,7 @@ function Home() {
               <Star className="size-5" />
             </div>
             <div>
-              <p className="text-[10px] font-bold tracking-[0.18em] text-primary">TEAM DASHBOARD</p>
+              <p className="text-[10px] font-bold tracking-[0.18em] text-primary">KHU VỰC ĐỘI</p>
               <h2 className="mt-0.5 font-display text-2xl">Mở trang đội</h2>
             </div>
           </div>
@@ -100,7 +100,7 @@ function Home() {
               </p>
             </div>
             <span className="rounded-xl bg-bg px-3 py-2 text-xs font-bold text-primary">
-              {gw ? `GW${gw.id}` : "2026/27"}
+              {gw ? `GW${gw.id}` : "Mùa 2026/27"}
             </span>
           </div>
         </div>
@@ -154,7 +154,7 @@ function Home() {
                 <Swords className="size-5" />
               </div>
               <div>
-                <h2 className="font-display text-2xl">Live H2H</h2>
+                <h2 className="font-display text-2xl">Đối đầu trực tiếp</h2>
                 <p className="text-xs text-muted">
                   {gw ? `${gw.name} · ${isLive ? "đang diễn ra" : "vòng tiếp theo"}` : "Chưa có vòng đấu"}
                 </p>
@@ -200,14 +200,11 @@ function Home() {
         <MoneyLeaderboard rows={awardSummary.leaderboard} />
       </section>
 
-      <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card to="/live" icon={<Swords className="size-5" />} title="Live H2H" body="Tỉ số từng cặp theo gameweek." />
-        <Card to="/gw-summary" icon={<BarChart3 className="size-5" />} title="Tổng kết GW" body="Top cầu thủ, điểm cao nhất và chỉ số phụ." />
-        <Card to="/fpl-tools" icon={<ArrowLeftRight className="size-5" />} title="FPL Tools" body="Giá cầu thủ, độ khó lịch và chuyển nhượng." />
-        <Card to="/series" icon={<Trophy className="size-5" />} title="Serie" body="Mỗi 4 vòng một Serie. Serie 10 là vòng 37–38." />
-        <Card to="/rules" icon={<ScrollText className="size-5" />} title="Điều lệ" body="Cách tính điểm, chỉ số phụ và kỷ luật." />
-        <Card to="/standings" icon={<Star className="size-5" />} title="Bảng tổng" body="Thắng, hòa, thua và điểm FPL cả mùa." />
-        <Card to="/achievements" icon={<Award className="size-5" />} title="Bảng thành tích" body="Cơ cấu giải thưởng theo vòng, Serie, mùa và CocoChip." />
+      <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Khám phá thêm">
+        <Card to="/gw-summary" icon={<BarChart3 className="size-5" />} title="Tổng kết GW" body="Điểm nổi bật và thành tích từng vòng." />
+        <Card to="/fpl-tools" icon={<ArrowLeftRight className="size-5" />} title="Công cụ FPL" body="Giá cầu thủ, lịch thi đấu và chuyển nhượng." />
+        <Card to="/series" icon={<Trophy className="size-5" />} title="Đua Serie" body="Theo dõi thứ hạng qua từng chặng mùa giải." />
+        <Card to="/rules" icon={<ScrollText className="size-5" />} title="Điều lệ" body="Cách tính điểm và quy định giải đấu." />
       </section>
 
     </Shell>

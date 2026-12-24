@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { getLeague } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
-import { serieRanges, serieTable } from "@/lib/series";
+import { currentSerie, serieRanges, serieTable } from "@/lib/series";
 
 export const Route = createFileRoute("/series")({
   loader: () => getLeague(),
@@ -12,15 +12,19 @@ export const Route = createFileRoute("/series")({
 function SeriesPage() {
   const data = Route.useLoaderData();
   const ranges = serieRanges();
-  const gw = data.events.find((e) => e.is_current)?.id ?? 1;
-  const initial = ranges.find((r) => gw >= r.from && gw <= r.to)?.id ?? 1;
+  const nextUnfinishedEvent = data.events
+    .filter((event) => !event.finished)
+    .sort((a, b) => a.id - b.id)[0];
+  const initial = nextUnfinishedEvent
+    ? currentSerie(nextUnfinishedEvent.id).id
+    : ranges[ranges.length - 1].id;
   const [id, setId] = useState(initial);
   const range = ranges.find((r) => r.id === id) ?? ranges[0];
   const rows = useMemo(() => serieTable(data.matches, data.standings, range), [data, range]);
 
   return (
     <Shell updated={data.updatedAt}>
-      <p className="text-xs font-semibold tracking-[0.16em] text-primary">SERIE & GIẢI</p>
+      <p className="text-xs font-semibold tracking-[0.16em] text-primary">MUSVN · BẢNG ĐUA</p>
       <h1 className="font-display text-4xl">Đua Serie</h1>
       <p className="mt-2 max-w-2xl text-sm text-muted">
         9 Serie đầu gồm 4 vòng liên tiếp, có giải nhất và nhì. Serie 10 chỉ vòng 37–38, chỉ giải nhất. Xếp hạng trong Serie theo điểm H2H, hòa thì xét tổng điểm FPL trong Serie.
@@ -45,13 +49,13 @@ function SeriesPage() {
           <thead className="text-xs uppercase tracking-wide text-muted">
             <tr className="border-b border-line">
               <th className="px-4 py-3">#</th>
-              <th className="px-4 py-3">Team</th>
+              <th className="px-4 py-3">Đội</th>
               <th className="px-3 py-3 text-right">Trận</th>
-              <th className="px-3 py-3 text-right">W</th>
-              <th className="px-3 py-3 text-right">D</th>
-              <th className="px-3 py-3 text-right">L</th>
-              <th className="px-3 py-3 text-right">FPL</th>
-              <th className="px-4 py-3 text-right">Pts</th>
+              <th className="px-3 py-3 text-right">Thắng</th>
+              <th className="px-3 py-3 text-right">Hòa</th>
+              <th className="px-3 py-3 text-right">Thua</th>
+              <th className="px-3 py-3 text-right">Điểm FPL</th>
+              <th className="px-4 py-3 text-right">Điểm H2H</th>
             </tr>
           </thead>
           <tbody>

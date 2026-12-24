@@ -27,6 +27,10 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
+  :where(a, button, select, input, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+  }
 }
 
 .gw-summary-head {
@@ -220,6 +224,31 @@
   padding: 1rem;
   color: var(--color-muted);
   font-size: 0.8rem;
+}
+
+.gw-upcoming-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin: 1.25rem 0;
+  border: 1px solid color-mix(in srgb, var(--color-gold) 35%, var(--color-line));
+  border-radius: var(--radius-card);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-gold) 12%, var(--color-surface)), var(--color-surface));
+  padding: 1.25rem;
+  color: var(--color-gold);
+}
+
+.gw-upcoming-notice h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+.gw-upcoming-notice p {
+  margin: 0.35rem 0 0;
+  color: var(--color-muted);
+  line-height: 1.6;
 }
 
 .gw-league-match-grid {

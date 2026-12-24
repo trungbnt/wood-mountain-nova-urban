@@ -605,6 +605,7 @@ export type GwSummary = {
   eventName: string;
   deadline: string;
   finished: boolean;
+  upcoming: boolean;
   topPlayer: GwSummaryPlayer | null;
   highest: GwSummaryTeam | null;
   lowest: GwSummaryTeam | null;
@@ -1182,7 +1183,59 @@ export const getGwSummary = createServerFn({ method: "GET" })
     const event = bundle.events.find((e) => e.id === gw);
     if (!event) throw new Error("Không tìm thấy Gameweek");
 
-    const [live, boot, fixtures] = await Promise.all([
+    const fixtures = await fetchJson<
+      {
+        id: number;
+        team_h: number;
+        team_a: number;
+        team_h_score: number | null;
+        team_a_score: number | null;
+        kickoff_time: string | null;
+        started: boolean;
+        finished: boolean;
+        finished_provisional: boolean;
+      }[]
+    >(`https://fantasy.premierleague.com/api/fixtures/?event=${gw}`);
+    const upcoming = !event.finished && !fixtures.some((fixture) => fixture.started);
+    if (upcoming) {
+      const boot = await fetchJson<{
+        teams: { id: number; short_name: string }[];
+      }>("https://fantasy.premierleague.com/api/bootstrap-static/");
+      const teamNames = new Map(boot.teams.map((team) => [team.id, team.short_name]));
+      return {
+        gw,
+        eventName: event.name,
+        deadline: event.deadline_time,
+        finished: false,
+        upcoming: true,
+        topPlayer: null,
+        highest: null,
+        lowest: null,
+        bestCaptain: null,
+        biggestBench: null,
+        bestTransfer: null,
+        worstTransfer: null,
+        tieCounts: { highest: 0, lowest: 0, bestCaptain: 0, biggestBench: 0, bestTransfer: null, worstTransfer: null },
+        transfersAvailable: false,
+        teams: [],
+        tiedTeams: { highest: [], lowest: [], bestCaptain: [], biggestBench: [], bestTransfer: [], worstTransfer: [] },
+        fixtures: fixtures.map((fixture) => ({
+          id: fixture.id,
+          homeTeam: teamNames.get(fixture.team_h) ?? "—",
+          awayTeam: teamNames.get(fixture.team_a) ?? "—",
+          homeScore: fixture.team_h_score,
+          awayScore: fixture.team_a_score,
+          kickoffTime: fixture.kickoff_time,
+          started: fixture.started,
+          finished: fixture.finished || fixture.finished_provisional,
+        })),
+        leagueMatches: bundle.matches
+          .filter((match) => match.event === gw)
+          .sort((a, b) => a.entry_1_name.localeCompare(b.entry_1_name, "vi")),
+      } satisfies GwSummary;
+    }
+
+    const [live, boot] = await Promise.all([
       fetchJson<{
         elements: { id: number; stats: { total_points: number } }[];
       }>(`https://fantasy.premierleague.com/api/event/${gw}/live/`),
@@ -1190,19 +1243,6 @@ export const getGwSummary = createServerFn({ method: "GET" })
         elements: ElementLite[];
         teams: { id: number; short_name: string }[];
       }>("https://fantasy.premierleague.com/api/bootstrap-static/"),
-      fetchJson<
-        {
-          id: number;
-          team_h: number;
-          team_a: number;
-          team_h_score: number | null;
-          team_a_score: number | null;
-          kickoff_time: string | null;
-          started: boolean;
-          finished: boolean;
-          finished_provisional: boolean;
-        }[]
-      >(`https://fantasy.premierleague.com/api/fixtures/?event=${gw}`),
     ]);
     const playerPoints = new Map(
       live.elements.map((el) => [el.id, el.stats.total_points]),
@@ -1394,6 +1434,7 @@ export const getGwSummary = createServerFn({ method: "GET" })
       eventName: event.name,
       deadline: event.deadline_time,
       finished: event.finished,
+      upcoming: false,
       topPlayer,
       highest,
       lowest,

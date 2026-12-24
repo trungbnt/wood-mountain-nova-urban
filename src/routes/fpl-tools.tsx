@@ -51,7 +51,7 @@ function FplToolsPage() {
     data.priceSnapshotStatus === "ready"
       ? `Biến động từ 07:00 ngày ${formatSnapshotDate(data.previousPriceSnapshotDate)} đến 07:00 ngày ${formatSnapshotDate(data.priceSnapshotDate)}`
       : data.priceSnapshotStatus === "storage-unavailable"
-        ? "Chưa cấu hình cơ sở dữ liệu bền vững để lưu snapshot giá hằng ngày."
+        ? "Chưa có dữ liệu lịch sử để thống kê biến động giá hằng ngày."
         : data.priceSnapshotStatus === "stale"
           ? `Snapshot gần nhất là ${formatSnapshotDate(data.priceSnapshotDate)}; chưa có dữ liệu mới lúc 07:00 hôm nay.`
           : "Chưa đủ hai snapshot liên tiếp để tính biến động trong ngày.";
@@ -59,7 +59,7 @@ function FplToolsPage() {
     data.priceSnapshotStatus === "ready"
       ? "Không có biến động giá trong khoảng thời gian này."
       : data.priceSnapshotStatus === "storage-unavailable"
-        ? "Price Changes theo ngày chưa khả dụng vì thiếu cơ sở dữ liệu bền vững."
+        ? "Chưa có dữ liệu lịch sử để thống kê biến động giá hằng ngày."
         : "Biến động hằng ngày sẽ hiện sau khi có hai snapshot lúc 07:00 liên tiếp.";
 
   useEffect(() => {
@@ -105,9 +105,9 @@ function FplToolsPage() {
         <header className="fpl-tools-heading">
           <div>
             <p className="fpl-tools-kicker">
-              MUSVN · FPL ANALYTICS · GW{data.gameweek ?? "—"}
+              MUSVN · CÔNG CỤ FPL · GW{data.gameweek ?? "—"}
             </p>
-            <h1>FPL Tools</h1>
+            <h1>Công cụ FPL</h1>
             <p>
               Biến động giá, lịch thi đấu và xu hướng chuyển nhượng từ dữ liệu
               Fantasy Premier League.
@@ -121,24 +121,24 @@ function FplToolsPage() {
             selected={tab === "prices"}
             onSelect={setTab}
           >
-            Price Changes
+            Biến động giá
           </ToolTabButton>
           <ToolTabButton id="fdr" selected={tab === "fdr"} onSelect={setTab}>
-            FDR Table
+            Lịch độ khó (FDR)
           </ToolTabButton>
           <ToolTabButton
             id="expected"
             selected={tab === "expected"}
             onSelect={setTab}
           >
-            Expected Points
+            Điểm dự kiến
           </ToolTabButton>
           <ToolTabButton
             id="transfers"
             selected={tab === "transfers"}
             onSelect={setTab}
           >
-            Top GW Transfers
+            Chuyển nhượng nhiều nhất
           </ToolTabButton>
         </div>
 
@@ -146,12 +146,12 @@ function FplToolsPage() {
           <section
             id="fpl-panel-prices"
             role="tabpanel"
-            aria-label="Price Changes"
+            aria-label="Biến động giá cầu thủ"
           >
             <div className="fpl-panel-heading">
               <div>
                 <h2>
-                  Price Changes <span>(Daily)</span>
+                  Biến động giá <span>(hằng ngày)</span>
                 </h2>
                 <p>
                   {priceChangesDescription} · cập nhật tự động mỗi ngày lúc{" "}
@@ -163,14 +163,14 @@ function FplToolsPage() {
             </div>
             <div className="market-columns">
               <MarketColumn
-                title="Risers"
+                title="Tăng giá"
                 players={data.risers}
                 direction="up"
                 emptyMessage={priceChangesEmptyMessage}
                 onSelect={setSelectedPlayerId}
               />
               <MarketColumn
-                title="Fallers"
+                title="Giảm giá"
                 players={data.fallers}
                 direction="down"
                 emptyMessage={priceChangesEmptyMessage}
@@ -181,10 +181,10 @@ function FplToolsPage() {
         ) : null}
 
         {tab === "fdr" ? (
-          <section id="fpl-panel-fdr" role="tabpanel" aria-label="FDR Table">
+          <section id="fpl-panel-fdr" role="tabpanel" aria-label="Lịch độ khó">
             <div className="fpl-panel-heading fdr-panel-heading">
               <div>
-                <h2>Fixture Difficulty Rating</h2>
+                <h2>Độ khó lịch thi đấu</h2>
                 <p>
                   Lịch{" "}
                   {data.fdrGameweeks.length
@@ -228,8 +228,8 @@ function FplToolsPage() {
                 <table className="fdr-table">
                   <thead>
                     <tr>
-                      <th scope="col">Team</th>
-                      <th scope="col">Players</th>
+                      <th scope="col">CLB</th>
+                      <th scope="col">Cầu thủ</th>
                       {data.fdrGameweeks.slice(0, horizon).map((gameweek) => (
                         <th scope="col" key={gameweek}>
                           GW {gameweek}
@@ -270,11 +270,11 @@ function FplToolsPage() {
           <section
             id="fpl-panel-transfers"
             role="tabpanel"
-            aria-label="Top GW Transfers"
+            aria-label="Chuyển nhượng nhiều nhất vòng này"
           >
             <div className="fpl-panel-heading">
               <div>
-                <h2>Top Gameweek Transfers</h2>
+                <h2>Chuyển nhượng nhiều nhất vòng này</h2>
                 <p>
                   Lượt chuyển nhượng vào và ra trong GW{data.gameweek ?? "—"}.
                 </p>
@@ -283,13 +283,13 @@ function FplToolsPage() {
             </div>
             <div className="transfer-columns">
               <TransferColumn
-                title="Most transferred in"
+                title="Được mua nhiều nhất"
                 players={data.transfersIn}
                 direction="in"
                 onSelect={setSelectedPlayerId}
               />
               <TransferColumn
-                title="Most transferred out"
+                title="Bị bán nhiều nhất"
                 players={data.transfersOut}
                 direction="out"
                 onSelect={setSelectedPlayerId}
@@ -432,11 +432,11 @@ function ExpectedPointsPanel({
     <section
       id="fpl-panel-expected"
       role="tabpanel"
-      aria-label="Expected Points"
+      aria-label="Điểm dự kiến"
     >
       <div className="fpl-panel-heading expected-panel-heading">
         <div>
-          <h2>Expected Points</h2>
+          <h2>Điểm dự kiến</h2>
           <p>Dự báo điểm cầu thủ và các đội trong MUSVN Premier League.</p>
         </div>
         <GameweekHorizonSelector
@@ -446,14 +446,10 @@ function ExpectedPointsPanel({
         />
       </div>
       <p className="expected-points-note">
-        xP cộng các thành phần theo luật FPL: phút dự kiến, xG/xA, xác suất sạch
-        lưới, cứu thua, bonus, điểm phòng ngự và các điểm trừ; sức mạnh tấn
-        công/phòng thủ đối thủ dựa trên xG/xGC mùa này và sân nhà, dùng FDR khi
-        chưa đủ dữ liệu. xMins được ước tính từ số phút và lần đá chính mùa này,
-        kết hợp 5 GW gần nhất. Đội giả định giữ nguyên 11 cầu thủ, đội trưởng và
-        đội phó hiện tại; chưa mô phỏng thay người tự động, chuyển nhượng hay
-        chip. Đây là ước tính từ dữ liệu công khai, không phải dự báo chính thức
-        hay điểm số được đảm bảo.
+        Điểm dự kiến (xP) ước tính điểm mỗi vòng dựa trên thời gian thi đấu,
+        phong độ và lịch đối thủ. Đây chỉ là thông tin tham khảo, không đảm bảo
+        kết quả thực tế. Bảng đội giả định giữ nguyên đội hình hiện tại, chưa
+        tính thay người, chuyển nhượng hoặc chip.
       </p>
       <div
         className="expected-view-tabs"
@@ -732,7 +728,7 @@ function FdrTeamRow({
         <small>
           {team.averageDifficulty === null
             ? "—"
-            : `AVG ${team.averageDifficulty.toFixed(1)}`}
+            : `TB ${team.averageDifficulty.toFixed(1)}`}
         </small>
       </th>
       <td className="fdr-player-cell">

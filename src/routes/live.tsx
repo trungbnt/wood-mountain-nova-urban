@@ -84,7 +84,7 @@ function Live() {
       <div className="live-head">
         <div>
           <p className="live-kicker">
-            MUSVN · {liveOn ? "Live H2H" : viewingPastEvent ? "Kết quả chính thức" : "Điểm FPL"} · GW{current ?? "—"}
+            MUSVN · {liveOn ? "Đối đầu trực tiếp" : viewingPastEvent ? "Kết quả chính thức" : "Điểm FPL"} · GW{current ?? "—"}
           </p>
           <h1>Vòng đấu</h1>
         </div>

@@ -10,7 +10,7 @@ function Rules() {
     <Shell>
       <p className="text-xs font-semibold tracking-[0.16em] text-primary">ĐIỀU LỆ GIẢI ĐẤU</p>
       <h1 className="font-display text-4xl">MUSVN Premier League 2026/27</h1>
-      <p className="mt-2 text-sm text-muted">Head-to-Head · League #216235 · 20 đội</p>
+      <p className="mt-2 text-sm text-muted">Thể thức đối đầu · 20 đội</p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <Pill n="10" l="Serie trong mùa" />

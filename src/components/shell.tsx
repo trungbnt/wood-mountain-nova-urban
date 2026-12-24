@@ -4,9 +4,9 @@ import { useState, type ReactNode } from "react";
 
 const links = [
   { to: "/", label: "Trang chủ" },
-  { to: "/live", label: "Live H2H" },
+  { to: "/live", label: "Đối đầu trực tiếp" },
   { to: "/gw-summary", label: "Tổng kết GW" },
-  { to: "/fpl-tools", label: "FPL Tools" },
+  { to: "/fpl-tools", label: "Công cụ FPL" },
   { to: "/series", label: "Serie" },
   { to: "/standings", label: "Bảng xếp hạng" },
   { to: "/achievements", label: "Bảng thành tích" },
@@ -50,6 +50,7 @@ export function Shell({
                 <Link
                   key={l.to}
                   to={l.to}
+                  aria-current={active ? "page" : undefined}
                   className={`rounded-full px-3 py-2 text-sm ${
                     active ? "bg-primary text-primary-fg" : "text-muted hover:bg-surface hover:text-ink"
                   }`}
@@ -60,7 +61,7 @@ export function Shell({
             })}
           </nav>
           <div className="ml-auto flex items-center gap-3">
-            {stamp ? <span className="hidden text-xs text-muted sm:inline">Cập nhật {stamp}</span> : null}
+            {stamp ? <span className="hidden text-xs text-muted sm:inline">Dữ liệu lúc {stamp}</span> : null}
             <button
               type="button"
               className="grid size-11 place-items-center rounded-xl border border-line bg-surface md:hidden"
@@ -78,7 +79,12 @@ export function Shell({
                 key={l.to}
                 to={l.to}
                 onClick={() => setOpen(false)}
-                className="rounded-xl px-3 py-3 text-sm font-medium hover:bg-surface"
+                aria-current={path === l.to ? "page" : undefined}
+                className={`rounded-xl px-3 py-3 text-sm font-medium transition ${
+                  path === l.to
+                    ? "bg-primary text-primary-fg"
+                    : "text-muted hover:bg-surface hover:text-ink"
+                }`}
               >
                 {l.label}
               </Link>

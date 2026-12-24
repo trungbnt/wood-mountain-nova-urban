@@ -26,7 +26,7 @@ function Standings() {
           <p className="text-xs font-semibold tracking-[0.16em] text-primary">BẢNG XẾP HẠNG</p>
           <h1 className="font-display text-4xl">{data.leagueName}</h1>
           <p className="text-sm text-muted">
-            Head-to-Head · {gw ? gw.name : "Mùa 2026/27"}
+            Đối đầu · {gw ? gw.name : "Mùa 2026/27"}
             {gw?.finished ? " · đã xong" : ""}
           </p>
           {provisional ? (
@@ -49,13 +49,13 @@ function Standings() {
           <thead className="text-xs uppercase tracking-wide text-muted">
             <tr className="border-b border-line">
               <th className="px-4 py-3">#</th>
-              <th className="px-4 py-3">Manager</th>
-              <th className="hidden px-3 py-3 text-right sm:table-cell">W</th>
-              <th className="hidden px-3 py-3 text-right sm:table-cell">D</th>
-              <th className="hidden px-3 py-3 text-right sm:table-cell">L</th>
-              <th className="whitespace-nowrap px-1 py-3 text-right sm:hidden">W-D-L</th>
-              <th className="hidden px-3 py-3 text-right sm:table-cell">FPL</th>
-              <th className="px-4 py-3 text-right">H2H</th>
+              <th className="px-4 py-3">HLV / đội</th>
+              <th className="hidden px-3 py-3 text-right sm:table-cell">Thắng</th>
+              <th className="hidden px-3 py-3 text-right sm:table-cell">Hòa</th>
+              <th className="hidden px-3 py-3 text-right sm:table-cell">Thua</th>
+              <th className="whitespace-nowrap px-1 py-3 text-right sm:hidden">T-H-B</th>
+              <th className="hidden px-3 py-3 text-right sm:table-cell">Điểm FPL</th>
+              <th className="px-4 py-3 text-right">Điểm H2H</th>
             </tr>
           </thead>
           <tbody>
