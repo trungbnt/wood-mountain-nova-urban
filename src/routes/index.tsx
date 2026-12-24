@@ -106,8 +106,8 @@ function Home() {
         </div>
       </section>
 
-      <section className="mt-6 grid gap-4 xl:grid-cols-2 xl:items-start">
-        <div className="overflow-hidden rounded-card border border-line bg-surface">
+      <section className="mt-6 grid gap-4 xl:grid-cols-2">
+        <div className="overflow-hidden rounded-card border border-line bg-surface xl:flex xl:flex-col">
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
             <div className="flex items-center gap-3">
               <div className="grid size-10 place-items-center rounded-xl bg-bg text-gold">
@@ -122,13 +122,13 @@ function Home() {
               Xem tất cả ↗
             </Link>
           </div>
-          <ol className="divide-y divide-line">
+          <ol className="divide-y divide-line xl:flex xl:flex-1 xl:flex-col">
             {data.standings.slice(0, 5).map((standing) => (
-              <li key={standing.entry}>
+              <li key={standing.entry} className="xl:flex-1">
                 <Link
                   to="/team/$entryId"
                   params={{ entryId: String(standing.entry) }}
-                  className="grid grid-cols-[2rem_1fr_auto] items-center gap-3 px-5 py-3 transition hover:bg-bg/60"
+                  className="grid grid-cols-[2rem_1fr_auto] items-center gap-3 px-5 py-3 transition hover:bg-bg/60 xl:h-full"
                 >
                   <span className={`text-center font-display text-xl ${standing.rank === 1 ? "text-gold" : "text-muted"}`}>
                     {standing.rank}
