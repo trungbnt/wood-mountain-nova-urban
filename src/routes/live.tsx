@@ -109,11 +109,6 @@ function Live() {
               <ChevronDown aria-hidden="true" />
             </label>
           ) : null}
-          {liveOn ? (
-            <span className="live-status">Đang live</span>
-          ) : (
-            <span className="live-status muted">Điểm FPL</span>
-          )}
           <button
             type="button"
             className="live-refresh-button"

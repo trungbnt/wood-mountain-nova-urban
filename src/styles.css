@@ -935,29 +935,6 @@
   color: var(--color-muted);
 }
 
-.live-status {
-  display: inline-flex;
-  height: 2.75rem;
-  align-items: center;
-  gap: 0.4rem;
-  border-radius: 999px;
-  background: var(--color-primary);
-  color: var(--color-primary-fg);
-  padding: 0 0.8rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-}
-
-.live-status svg {
-  width: 0.9rem;
-  height: 0.9rem;
-}
-
-.live-status.muted {
-  background: var(--color-surface);
-  color: var(--color-muted);
-}
-
 .live-refresh-button {
   display: inline-flex;
   min-height: 2.75rem;
@@ -1533,10 +1510,6 @@
 
   .live-head h1 {
     font-size: 2.75rem;
-  }
-
-  .live-status {
-    display: none;
   }
 
   .live-team-meta,

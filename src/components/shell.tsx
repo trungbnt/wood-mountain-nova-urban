@@ -9,6 +9,7 @@ const links = [
   { to: "/fpl-tools", label: "FPL Tools" },
   { to: "/series", label: "Serie" },
   { to: "/standings", label: "Bảng xếp hạng" },
+  { to: "/achievements", label: "Bảng thành tích" },
   { to: "/rules", label: "Điều lệ" },
 ] as const;
 

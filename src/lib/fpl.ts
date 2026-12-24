@@ -342,6 +342,134 @@ export const getLeague = createServerFn({ method: "GET" }).handler(async () => {
   return loadBundle();
 });
 
+export type AchievementData = {
+  events: GwMeta[];
+  matches: H2HMatch[];
+  teams: {
+    entry: number;
+    name: string;
+    manager: string;
+    rank: number;
+    chipsUsed: number;
+    usedTripleCaptain: boolean;
+    usedBenchBoost: boolean;
+    tripleCaptainPoints: number;
+    benchBoostPoints: number;
+  }[];
+};
+
+export const getAchievementData = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AchievementData> => {
+    const bundle = await loadBundle();
+    const histories: {
+      entry: number;
+      chips: { name: string; event: number }[];
+      current: {
+        event: number;
+        points: number;
+      }[];
+    }[] = [];
+
+    for (let index = 0; index < bundle.standings.length; index += 5) {
+      const batch = bundle.standings.slice(index, index + 5);
+      histories.push(
+        ...(await Promise.all(
+          batch.map(async (standing) => {
+            const history = await fetchJson<{
+              chips: { name: string; event: number }[];
+              current: { event: number; points: number }[];
+            }>(
+              `https://fantasy.premierleague.com/api/entry/${standing.entry}/history/`,
+            );
+            return { entry: standing.entry, ...history };
+          }),
+        )),
+      );
+    }
+
+    const tripleCaptainChips = histories.flatMap((history) =>
+      history.chips
+        .filter((chip) => ["3xc", "triplecaptain", "triple_captain"].includes(chip.name.toLowerCase()))
+        .map((chip) => ({ entry: history.entry, event: chip.event })),
+    );
+    const tripleCaptainEvents = [...new Set(tripleCaptainChips.map((chip) => chip.event))];
+    const liveByEvent = new Map<
+      number,
+      Map<number, { total_points: number; minutes: number }>
+    >();
+    await Promise.all(
+      tripleCaptainEvents.map(async (event) => {
+        const live = await fetchJson<{
+          elements: { id: number; stats: { total_points: number; minutes: number } }[];
+        }>(`https://fantasy.premierleague.com/api/event/${event}/live/`);
+        liveByEvent.set(
+          event,
+          new Map(live.elements.map((element) => [element.id, element.stats])),
+        );
+      }),
+    );
+
+    const captainPicks = new Map<string, number>();
+    for (let index = 0; index < tripleCaptainChips.length; index += 5) {
+      const batch = tripleCaptainChips.slice(index, index + 5);
+      const picks = await Promise.all(
+        batch.map(async ({ entry, event }) => {
+          const data = await fetchJson<{
+            picks: { element: number; is_captain: boolean; is_vice_captain: boolean }[];
+          }>(`https://fantasy.premierleague.com/api/entry/${entry}/event/${event}/picks/`);
+          const captain = data.picks.find((pick) => pick.is_captain);
+          const viceCaptain = data.picks.find((pick) => pick.is_vice_captain);
+          const live = liveByEvent.get(event);
+          const captainStats = captain ? live?.get(captain.element) : undefined;
+          const effectiveCaptain = captainStats?.minutes
+            ? captain
+            : viceCaptain;
+          const points = effectiveCaptain
+            ? (live?.get(effectiveCaptain.element)?.total_points ?? 0) * 3
+            : 0;
+          return [`${entry}:${event}`, points] as const;
+        }),
+      );
+      for (const [key, points] of picks) captainPicks.set(key, points);
+    }
+
+    const historiesByEntry = new Map(histories.map((history) => [history.entry, history]));
+    return {
+      events: bundle.events,
+      matches: bundle.matches,
+      teams: bundle.standings.map((standing) => {
+        const history = historiesByEntry.get(standing.entry);
+        const chips = history?.chips ?? [];
+        const tripleCaptainPoints = chips
+          .filter((chip) => ["3xc", "triplecaptain", "triple_captain"].includes(chip.name.toLowerCase()))
+          .reduce((sum, chip) => sum + (captainPicks.get(`${standing.entry}:${chip.event}`) ?? 0), 0);
+        const benchBoostPoints = chips
+          .filter((chip) => ["bboost", "benchboost", "bench_boost"].includes(chip.name.toLowerCase()))
+          .reduce(
+            (sum, chip) =>
+              sum + (history?.current.find((row) => row.event === chip.event)?.points ?? 0),
+            0,
+          );
+        return {
+          entry: standing.entry,
+          name: standing.entry_name,
+          manager: standing.player_name,
+          rank: standing.rank,
+          chipsUsed: chips.length,
+          usedTripleCaptain: chips.some((chip) =>
+            ["3xc", "triplecaptain", "triple_captain"].includes(chip.name.toLowerCase()),
+          ),
+          usedBenchBoost: chips.some((chip) =>
+            ["bboost", "benchboost", "bench_boost"].includes(chip.name.toLowerCase()),
+          ),
+          tripleCaptainPoints,
+          benchBoostPoints,
+        };
+      }),
+    };
+  },
+);
+
 const eventLiveCache = new Map<number, { at: number; data: LiveScore }>();
 
 export const getLeagueEvent = createServerFn({ method: "GET" })

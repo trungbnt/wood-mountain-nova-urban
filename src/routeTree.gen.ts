@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AchievementsRouteImport } from './routes/achievements'
 import { Route as FplToolsRouteImport } from './routes/fpl-tools'
 import { Route as GwSummaryRouteImport } from './routes/gw-summary'
 import { Route as LiveRouteImport } from './routes/live'
@@ -22,6 +23,11 @@ import { Route as ApiCronFplPriceSnapshotRouteImport } from './routes/api/cron/f
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AchievementsRoute = AchievementsRouteImport.update({
+  id: '/achievements',
+  path: '/achievements',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FplToolsRoute = FplToolsRouteImport.update({
@@ -67,6 +73,7 @@ const ApiCronFplPriceSnapshotRoute = ApiCronFplPriceSnapshotRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/achievements': typeof AchievementsRoute
   '/fpl-tools': typeof FplToolsRoute
   '/gw-summary': typeof GwSummaryRoute
   '/live': typeof LiveRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/achievements': typeof AchievementsRoute
   '/fpl-tools': typeof FplToolsRoute
   '/gw-summary': typeof GwSummaryRoute
   '/live': typeof LiveRoute
@@ -90,6 +98,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/achievements': typeof AchievementsRoute
   '/fpl-tools': typeof FplToolsRoute
   '/gw-summary': typeof GwSummaryRoute
   '/live': typeof LiveRoute
@@ -103,6 +112,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/achievements'
     | '/fpl-tools'
     | '/gw-summary'
     | '/live'
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/achievements'
     | '/fpl-tools'
     | '/gw-summary'
     | '/live'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/achievements'
     | '/fpl-tools'
     | '/gw-summary'
     | '/live'
@@ -137,6 +149,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AchievementsRoute: typeof AchievementsRoute
   FplToolsRoute: typeof FplToolsRoute
   GwSummaryRoute: typeof GwSummaryRoute
   LiveRoute: typeof LiveRoute
@@ -154,6 +167,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/achievements': {
+      id: '/achievements'
+      path: '/achievements'
+      fullPath: '/achievements'
+      preLoaderRoute: typeof AchievementsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/fpl-tools': {
@@ -217,6 +237,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AchievementsRoute: AchievementsRoute,
   FplToolsRoute: FplToolsRoute,
   GwSummaryRoute: GwSummaryRoute,
   LiveRoute: LiveRoute,

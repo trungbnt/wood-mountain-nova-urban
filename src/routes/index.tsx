@@ -1,23 +1,30 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Trophy, Swords, ScrollText, Star, BarChart3, ArrowLeftRight } from "lucide-react";
+import { Trophy, Swords, ScrollText, Star, BarChart3, ArrowLeftRight, Award } from "lucide-react";
 import { getLeague } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
 import { currentSerie } from "@/lib/series";
+import { getLiveGameweekId } from "@/lib/fpl-live-gameweek";
+import { getAchievementData } from "@/lib/fpl";
+import { buildAwardSummary } from "@/lib/achievement-awards";
+import { MoneyLeaderboard } from "@/components/money-leaderboard";
 
 export const Route = createFileRoute("/")({
-  loader: () => getLeague(),
+  loader: () => Promise.all([getLeague(), getAchievementData()]),
   component: Home,
 });
 
 function Home() {
-  const data = Route.useLoaderData();
+  const [data, achievementData] = Route.useLoaderData();
+  const awardSummary = buildAwardSummary(achievementData);
   const navigate = useNavigate();
-  const gw =
-    data.events.find((e) => e.is_current) ??
-    [...data.events].reverse().find((e) => e.finished);
+  const gw = data.events.find((event) => event.id === getLiveGameweekId(data.events));
   const serie = currentSerie(gw?.id ?? 1);
   const leader = data.standings[0];
+  const liveMatches = data.matches
+    .filter((match) => match.event === gw?.id)
+    .sort((a, b) => a.id - b.id);
+  const isLive = gw !== undefined && data.live?.event === gw.id;
 
   return (
     <Shell updated={data.updatedAt}>
@@ -49,15 +56,25 @@ function Home() {
             <Stat k="Serie" v={`S${serie.id}`} />
           </div>
         </div>
-        <div className="rounded-card border border-line bg-surface p-6">
-          <h2 className="font-display text-2xl">Xem đội của bạn</h2>
-          <p className="mt-1 text-sm text-muted">Chọn team trong giải để mở dashboard.</p>
-          <label className="mt-4 block text-xs font-medium text-muted" htmlFor="team">
-            Team
+        <div className="flex min-h-full flex-col rounded-card border border-line bg-surface p-5 sm:p-6">
+          <div className="flex items-center gap-3">
+            <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+              <Star className="size-5" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold tracking-[0.18em] text-primary">TEAM DASHBOARD</p>
+              <h2 className="mt-0.5 font-display text-2xl">Mở trang đội</h2>
+            </div>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-muted">
+            Chọn đội để xem đội hình, lịch thi đấu và phong độ H2H.
+          </p>
+          <label className="mt-5 block text-xs font-semibold text-ink" htmlFor="team">
+            Chọn đội trong giải
           </label>
           <select
             id="team"
-            className="mt-1 w-full rounded-xl border border-line bg-bg px-3 py-3 text-sm"
+            className="mt-2 min-h-12 w-full rounded-xl border border-line bg-bg px-4 py-3 text-sm font-medium text-ink outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
             defaultValue=""
             onChange={(e) => {
               if (e.target.value) {
@@ -74,12 +91,113 @@ function Home() {
               </option>
             ))}
           </select>
-          <Link
-            to="/standings"
-            className="mt-4 flex h-12 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-fg"
-          >
-            Xem bảng xếp hạng
-          </Link>
+          <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-5">
+            <div>
+              <p className="text-[10px] font-bold tracking-[0.14em] text-muted">MUSVN PREMIER LEAGUE</p>
+              <p className="mt-1 flex items-center gap-2 text-xs text-ink">
+                <span className="size-2 rounded-full bg-primary" />
+                {data.standings.length} đội tham gia
+              </p>
+            </div>
+            <span className="rounded-xl bg-bg px-3 py-2 text-xs font-bold text-primary">
+              {gw ? `GW${gw.id}` : "2026/27"}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-6 grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
+        <div className="space-y-4">
+        <div className="overflow-hidden rounded-card border border-line bg-surface">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <div className="flex items-center gap-3">
+              <div className="grid size-10 place-items-center rounded-xl bg-bg text-gold">
+                <Trophy className="size-5" />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl">Bảng xếp hạng</h2>
+                <p className="text-xs text-muted">Top 5 · {data.leagueName}</p>
+              </div>
+            </div>
+            <Link to="/standings" className="whitespace-nowrap text-xs font-semibold text-primary hover:underline">
+              Xem tất cả ↗
+            </Link>
+          </div>
+          <ol className="divide-y divide-line">
+            {data.standings.slice(0, 5).map((standing) => (
+              <li key={standing.entry}>
+                <Link
+                  to="/team/$entryId"
+                  params={{ entryId: String(standing.entry) }}
+                  className="grid grid-cols-[2rem_1fr_auto] items-center gap-3 px-5 py-3 transition hover:bg-bg/60"
+                >
+                  <span className={`text-center font-display text-xl ${standing.rank === 1 ? "text-gold" : "text-muted"}`}>
+                    {standing.rank}
+                  </span>
+                  <span className="min-w-0">
+                    <strong className="block truncate text-sm">{standing.entry_name}</strong>
+                    <span className="block truncate text-xs text-muted">{standing.player_name} · {standing.matches_won}-{standing.matches_drawn}-{standing.matches_lost}</span>
+                  </span>
+                  <span className="text-right">
+                    <strong className="block text-lg text-primary">{standing.total}</strong>
+                    <span className="text-[10px] uppercase tracking-wide text-muted">điểm H2H</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="font-display text-2xl">Bảng thành tích</h2>
+              <p className="mt-1 text-xs text-muted">20 đội · giải mùa và CocoChip tạm tính theo thành tích hiện tại.</p>
+            </div>
+            <Link to="/achievements" className="text-sm font-semibold text-primary hover:underline">Chi tiết →</Link>
+          </div>
+          <MoneyLeaderboard rows={awardSummary.leaderboard} />
+        </section>
+        </div>
+
+        <div className="overflow-hidden rounded-card border border-line bg-surface">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <div className="flex items-center gap-3">
+              <div className="grid size-10 place-items-center rounded-xl bg-bg text-primary">
+                <Swords className="size-5" />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl">Live H2H</h2>
+                <p className="text-xs text-muted">
+                  {gw ? `${gw.name} · ${isLive ? "đang diễn ra" : "vòng tiếp theo"}` : "Chưa có vòng đấu"}
+                </p>
+              </div>
+            </div>
+            <Link to="/live" className="whitespace-nowrap text-xs font-semibold text-primary hover:underline">
+              Xem chi tiết ↗
+            </Link>
+          </div>
+          {liveMatches.length > 0 ? (
+            <ul className="divide-y divide-line">
+              {liveMatches.map((match) => (
+                <li key={match.id} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-5 py-2.5 text-sm">
+                  <Link to="/team/$entryId" params={{ entryId: String(match.entry_1_entry) }} className="truncate text-right font-semibold hover:text-primary">
+                    {match.entry_1_name}
+                  </Link>
+                  <strong className="whitespace-nowrap font-display text-lg">
+                    <span className={match.entry_1_points > match.entry_2_points ? "text-primary" : ""}>{match.entry_1_points}</span>
+                    <span className="px-1.5 text-muted">–</span>
+                    <span className={match.entry_2_points > match.entry_1_points ? "text-primary" : ""}>{match.entry_2_points}</span>
+                  </strong>
+                  <Link to="/team/$entryId" params={{ entryId: String(match.entry_2_entry) }} className="truncate font-semibold hover:text-primary">
+                    {match.entry_2_name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-5 py-8 text-center text-sm text-muted">Chưa có cặp đấu cho vòng này.</p>
+          )}
         </div>
       </section>
 
@@ -90,7 +208,9 @@ function Home() {
         <Card to="/series" icon={<Trophy className="size-5" />} title="Serie" body="Mỗi 4 vòng một Serie. Serie 10 là vòng 37–38." />
         <Card to="/rules" icon={<ScrollText className="size-5" />} title="Điều lệ" body="Cách tính điểm, chỉ số phụ và kỷ luật." />
         <Card to="/standings" icon={<Star className="size-5" />} title="Bảng tổng" body="Thắng, hòa, thua và điểm FPL cả mùa." />
+        <Card to="/achievements" icon={<Award className="size-5" />} title="Bảng thành tích" body="Cơ cấu giải thưởng theo vòng, Serie, mùa và CocoChip." />
       </section>
+
     </Shell>
   );
 }
@@ -110,7 +230,7 @@ function Card({
   title,
   body,
 }: {
-  to: "/live" | "/gw-summary" | "/fpl-tools" | "/series" | "/rules" | "/standings";
+  to: "/live" | "/gw-summary" | "/fpl-tools" | "/series" | "/rules" | "/standings" | "/achievements";
   icon: ReactNode;
   title: string;
   body: string;
