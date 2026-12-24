@@ -378,6 +378,13 @@ export type TeamDash = {
     event_transfers: number;
     event_transfers_cost: number;
     points_on_bench: number;
+    transfers: {
+      elementIn: number;
+      elementInName: string;
+      elementOut: number;
+      elementOutName: string;
+      pointDifference: number | null;
+    }[];
   }[];
   chips: { name: string; event: number }[];
   picks: Pick[];
@@ -489,12 +496,12 @@ export const getTeam = createServerFn({ method: "GET" })
       [...bundle.events].reverse().find((e) => e.finished)?.id ??
       1;
 
-    const [entry, history, picks, boot, live, fixtures] = await Promise.all([
+    const [entry, history, picks, boot, live, fixtures, transfers] = await Promise.all([
       fetchJson<TeamDash["entry"]>(
         `https://fantasy.premierleague.com/api/entry/${data.entryId}/`,
       ),
       fetchJson<{
-        current: TeamDash["history"];
+        current: Omit<TeamDash["history"][number], "transfers">[];
         chips: TeamDash["chips"];
       }>(
         `https://fantasy.premierleague.com/api/entry/${data.entryId}/history/`,
@@ -527,7 +534,42 @@ export const getTeam = createServerFn({ method: "GET" })
           kickoff_time: string | null;
         }[]
       >("https://fantasy.premierleague.com/api/fixtures/"),
+      fetchJson<
+        { element_in: number; element_out: number; event: number }[]
+      >(`https://fantasy.premierleague.com/api/entry/${data.entryId}/transfers/`)
+        .catch(() => []),
     ]);
+
+    const historyEventsWithTransfers = new Set(
+      history.current
+        .filter((gameweek) => transfers.some((transfer) => transfer.event === gameweek.event))
+        .map((gameweek) => gameweek.event),
+    );
+    const transferPointsByEvent = new Map<number, Map<number, number>>();
+    const transferEvents = [...historyEventsWithTransfers];
+    for (let index = 0; index < transferEvents.length; index += 5) {
+      const batch = transferEvents.slice(index, index + 5);
+      const eventPoints = await Promise.all(
+        batch.map(async (eventId) => {
+          try {
+            const eventLive = eventId === current
+              ? live
+              : await fetchJson<{
+                  elements: { id: number; stats: { total_points: number } }[];
+                }>(`https://fantasy.premierleague.com/api/event/${eventId}/live/`);
+            return [
+              eventId,
+              new Map(eventLive.elements.map((element) => [element.id, element.stats.total_points])),
+            ] as const;
+          } catch {
+            return [eventId, null] as const;
+          }
+        }),
+      );
+      for (const [eventId, points] of eventPoints) {
+        if (points) transferPointsByEvent.set(eventId, points);
+      }
+    }
 
     const wanted = new Set(picks.picks.map((p) => p.element));
     const selectedPlayers = boot.elements.filter((element) => wanted.has(element.id));
@@ -557,7 +599,29 @@ export const getTeam = createServerFn({ method: "GET" })
 
     return {
       entry,
-      history: history.current,
+      history: history.current.map((gameweek) => {
+        const eventTransfers = transfers.filter(
+          (transfer) => transfer.event === gameweek.event,
+        );
+        const points = transferPointsByEvent.get(gameweek.event);
+        return {
+          ...gameweek,
+          transfers: eventTransfers.map((transfer) => ({
+            elementIn: transfer.element_in,
+            elementInName:
+              boot.elements.find((player) => player.id === transfer.element_in)?.web_name ??
+              `#${transfer.element_in}`,
+            elementOut: transfer.element_out,
+            elementOutName:
+              boot.elements.find((player) => player.id === transfer.element_out)?.web_name ??
+              `#${transfer.element_out}`,
+            pointDifference: points
+              ? (points.get(transfer.element_in) ?? 0) -
+                (points.get(transfer.element_out) ?? 0)
+              : null,
+          })),
+        };
+      }),
       chips: history.chips,
       picks: picks.picks,
       automaticSubs: picks.automatic_subs ?? [],

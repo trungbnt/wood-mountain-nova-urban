@@ -2675,6 +2675,58 @@
   font-weight: 800;
 }
 
+.manager-transfer-history-cell > strong {
+  color: var(--color-primary);
+}
+
+.manager-transfer-history-list {
+  display: grid;
+  gap: 0.28rem;
+  margin-top: 0.4rem;
+  white-space: normal;
+}
+
+.manager-transfer-history-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.35rem;
+  color: var(--color-muted);
+  font-size: 0.64rem;
+  line-height: 1.4;
+}
+
+.manager-transfer-history-item > strong {
+  margin-left: 0.1rem;
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+
+.manager-transfer-history-item > strong.is-positive {
+  color: #22c55e;
+}
+
+.manager-transfer-history-item > strong.is-negative {
+  color: #f87171;
+}
+
+.manager-transfer-history-item > strong.is-neutral,
+.manager-transfer-arrow {
+  color: var(--color-muted);
+}
+
+.manager-transfer-history-toggle {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  padding: 0.1rem 0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 .manager-pagination {
   display: flex;
   align-items: center;

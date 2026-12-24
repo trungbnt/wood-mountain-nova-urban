@@ -45,6 +45,24 @@ function formatExpectedPoints(value: number | null): string {
   return value === null ? "—" : value.toFixed(1);
 }
 
+function formatTransferSummary(
+  count: number,
+  transfers: { pointDifference: number | null }[],
+): string {
+  if (count === 0) return "0 lượt";
+  if (
+    transfers.length !== count ||
+    transfers.some((transfer) => transfer.pointDifference === null)
+  ) {
+    return `${count} lượt`;
+  }
+  const difference = transfers.reduce(
+    (total, transfer) => total + (transfer.pointDifference ?? 0),
+    0,
+  );
+  return `${count} lượt (${difference > 0 ? "+" : ""}${difference} điểm)`;
+}
+
 function TeamPage() {
   const { league, team, projections } = Route.useLoaderData();
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
@@ -52,6 +70,9 @@ function TeamPage() {
   const [h2hPage, setH2hPage] = useState(0);
   const [upcomingPage, setUpcomingPage] = useState(0);
   const [upcomingH2hPage, setUpcomingH2hPage] = useState(0);
+  const [expandedTransferEvents, setExpandedTransferEvents] = useState<Set<number>>(
+    () => new Set(),
+  );
   const row = league.standings.find((standing) => standing.entry === team.entry.id);
   const liveEntry = league.live?.event === team.gw ? league.live.entries[team.entry.id] : undefined;
   const completedGameweeks = new Set(
@@ -115,6 +136,7 @@ function TeamPage() {
     setH2hPage(0);
     setUpcomingPage(0);
     setUpcomingH2hPage(0);
+    setExpandedTransferEvents(new Set());
   }, [team.entry.id]);
 
   return (
@@ -348,7 +370,69 @@ function TeamPage() {
                     </td>
                     <td className="manager-history-points">{history.points}</td>
                     <td>{history.points_on_bench}</td>
-                    <td>{history.event_transfers}</td>
+                    <td className="manager-transfer-history-cell">
+                      <strong>
+                        {formatTransferSummary(history.event_transfers, history.transfers)}
+                      </strong>
+                      {history.transfers.length > 0 ? (
+                        <div className="manager-transfer-history-list">
+                          {history.transfers
+                            .slice(
+                              0,
+                              expandedTransferEvents.has(history.event)
+                                ? history.transfers.length
+                                : 3,
+                            )
+                            .map((transfer, index) => (
+                            <div
+                              className="manager-transfer-history-item"
+                              key={`${history.event}-${transfer.elementIn}-${transfer.elementOut}-${index}`}
+                            >
+                              <span>Ra {transfer.elementOutName}</span>
+                              <span className="manager-transfer-arrow" aria-hidden="true">→</span>
+                              <span>Vào {transfer.elementInName}</span>
+                              <strong
+                                className={
+                                  transfer.pointDifference === null
+                                    ? "is-neutral"
+                                    : transfer.pointDifference > 0
+                                      ? "is-positive"
+                                      : transfer.pointDifference < 0
+                                        ? "is-negative"
+                                        : "is-neutral"
+                                }
+                              >
+                                {transfer.pointDifference === null
+                                  ? "Chưa có điểm"
+                                  : `${transfer.pointDifference > 0 ? "+" : ""}${transfer.pointDifference} điểm`}
+                              </strong>
+                            </div>
+                            ))}
+                          {history.transfers.length > 3 ? (
+                            <button
+                              type="button"
+                              className="manager-transfer-history-toggle"
+                              aria-expanded={expandedTransferEvents.has(history.event)}
+                              onClick={() =>
+                                setExpandedTransferEvents((currentEvents) => {
+                                  const nextEvents = new Set(currentEvents);
+                                  if (nextEvents.has(history.event)) {
+                                    nextEvents.delete(history.event);
+                                  } else {
+                                    nextEvents.add(history.event);
+                                  }
+                                  return nextEvents;
+                                })
+                              }
+                            >
+                              {expandedTransferEvents.has(history.event)
+                                ? "Thu gọn"
+                                : `Xem thêm (${history.transfers.length - 3})`}
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </td>
                     <td>{history.event_transfers_cost ? `-${history.event_transfers_cost}` : "0"}</td>
                     <td>{formatFplNumber(history.total_points)}</td>
                     <td>#{formatFplNumber(history.rank)}</td>
