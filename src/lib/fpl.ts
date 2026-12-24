@@ -385,6 +385,25 @@ export type TeamDash = {
   playerScores: Record<number, { points: number; minutes: number }>;
   gw: number;
   players: Record<number, ElementLite>;
+  upcoming: {
+    gameweek: number;
+    deadlineTime: string;
+    fixtures: {
+      id: number;
+      homeTeamId: number;
+      awayTeamId: number;
+      homeTeam: string;
+      awayTeam: string;
+      kickoffTime: string | null;
+      players: { id: number; name: string; home: boolean }[];
+    }[];
+  }[];
+  upcomingH2h: {
+    gameweek: number;
+    deadlineTime: string;
+    opponentEntry: number;
+    opponentName: string;
+  }[];
 };
 
 export type GwSummaryPlayer = {
@@ -470,7 +489,7 @@ export const getTeam = createServerFn({ method: "GET" })
       [...bundle.events].reverse().find((e) => e.finished)?.id ??
       1;
 
-    const [entry, history, picks, boot, live] = await Promise.all([
+    const [entry, history, picks, boot, live, fixtures] = await Promise.all([
       fetchJson<TeamDash["entry"]>(
         `https://fantasy.premierleague.com/api/entry/${data.entryId}/`,
       ),
@@ -486,7 +505,11 @@ export const getTeam = createServerFn({ method: "GET" })
       }>(
         `https://fantasy.premierleague.com/api/entry/${data.entryId}/event/${current}/picks/`,
       ),
-      fetchJson<{ elements: ElementLite[] }>(
+      fetchJson<{
+        elements: ElementLite[];
+        events: { id: number; finished: boolean; deadline_time: string }[];
+        teams: { id: number; short_name: string }[];
+      }>(
         "https://fantasy.premierleague.com/api/bootstrap-static/",
       ),
       fetchJson<{
@@ -495,9 +518,20 @@ export const getTeam = createServerFn({ method: "GET" })
           stats: { total_points: number; minutes: number };
         }[];
       }>(`https://fantasy.premierleague.com/api/event/${current}/live/`),
+      fetchJson<
+        {
+          id: number;
+          event: number | null;
+          team_h: number;
+          team_a: number;
+          kickoff_time: string | null;
+        }[]
+      >("https://fantasy.premierleague.com/api/fixtures/"),
     ]);
 
     const wanted = new Set(picks.picks.map((p) => p.element));
+    const selectedPlayers = boot.elements.filter((element) => wanted.has(element.id));
+    const clubById = new Map(boot.teams.map((club) => [club.id, club.short_name]));
     const players: Record<number, ElementLite> = {};
     const playerScores: TeamDash["playerScores"] = {};
     for (const el of boot.elements) {
@@ -530,6 +564,59 @@ export const getTeam = createServerFn({ method: "GET" })
       playerScores,
       gw: current,
       players,
+      upcoming: boot.events
+        .filter((gameweek) => gameweek.id > current && !gameweek.finished)
+        .sort((a, b) => a.id - b.id)
+        .map((gameweek) => ({
+          gameweek: gameweek.id,
+          deadlineTime: gameweek.deadline_time,
+          fixtures: fixtures
+            .filter((fixture) => fixture.event === gameweek.id)
+            .flatMap((fixture) => {
+              const fixturePlayers = selectedPlayers
+                .filter(
+                  (player) =>
+                    player.team === fixture.team_h ||
+                    player.team === fixture.team_a,
+                )
+                .map((player) => ({
+                  id: player.id,
+                  name: player.web_name,
+                  home: player.team === fixture.team_h,
+                }));
+              if (!fixturePlayers.length) return [];
+              return [{
+                id: fixture.id,
+                homeTeamId: fixture.team_h,
+                awayTeamId: fixture.team_a,
+                homeTeam: clubById.get(fixture.team_h) ?? "—",
+                awayTeam: clubById.get(fixture.team_a) ?? "—",
+                kickoffTime: fixture.kickoff_time,
+                players: fixturePlayers,
+              }];
+            }),
+        })),
+      upcomingH2h: bundle.matches
+        .filter(
+          (match) =>
+            match.event > current &&
+            (match.entry_1_entry === data.entryId ||
+              match.entry_2_entry === data.entryId),
+        )
+        .sort((a, b) => a.event - b.event)
+        .map((match) => {
+          const isEntryOne = match.entry_1_entry === data.entryId;
+          return {
+            gameweek: match.event,
+            deadlineTime:
+              bundle.events.find((event) => event.id === match.event)
+                ?.deadline_time ?? "",
+            opponentEntry: isEntryOne
+              ? match.entry_2_entry
+              : match.entry_1_entry,
+            opponentName: isEntryOne ? match.entry_2_name : match.entry_1_name,
+          };
+        }),
     } satisfies TeamDash;
   });
 
@@ -1261,7 +1348,6 @@ export const getFplTools = createServerFn({ method: "GET" }).handler(
     const firstFdrEvent = nextEvent?.id ?? currentEvent?.id ?? 1;
     const fdrGameweeks = bootstrap.events
       .filter((event) => event.id >= firstFdrEvent)
-      .slice(0, 10)
       .map((event) => event.id);
     const teamById = new Map(bootstrap.teams.map((team) => [team.id, team]));
     const marketPlayers: MarketPlayer[] = bootstrap.elements.map((player) => {

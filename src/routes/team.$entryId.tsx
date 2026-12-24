@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getLeague, getTeam, type ElementLite, type GwMeta, type Pick } from "@/lib/fpl";
+import { getFplTools, getLeague, getTeam, type ElementLite, type GwMeta, type Pick } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
 import { PlayerPhoto } from "@/components/player-photo";
 import { PlayerProfileDialog } from "@/components/player-profile-dialog";
@@ -8,8 +8,12 @@ import { PlayerProfileDialog } from "@/components/player-profile-dialog";
 export const Route = createFileRoute("/team/$entryId")({
   loader: async ({ params }) => {
     const entryId = Number(params.entryId);
-    const [league, team] = await Promise.all([getLeague(), getTeam({ data: { entryId } })]);
-    return { league, team };
+    const [league, team, expectedResult] = await Promise.all([
+      getLeague(),
+      getTeam({ data: { entryId } }),
+      getFplTools().then((data) => ({ data })).catch(() => ({ data: null })),
+    ]);
+    return { league, team, projections: expectedResult.data };
   },
   component: TeamPage,
   errorComponent: ({ error }) => (
@@ -37,11 +41,17 @@ const CHIP_LABELS: Record<string, string> = {
   wildcard: "Wildcard",
 };
 
+function formatExpectedPoints(value: number | null): string {
+  return value === null ? "—" : value.toFixed(1);
+}
+
 function TeamPage() {
-  const { league, team } = Route.useLoaderData();
+  const { league, team, projections } = Route.useLoaderData();
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const [historyPage, setHistoryPage] = useState(0);
   const [h2hPage, setH2hPage] = useState(0);
+  const [upcomingPage, setUpcomingPage] = useState(0);
+  const [upcomingH2hPage, setUpcomingH2hPage] = useState(0);
   const row = league.standings.find((standing) => standing.entry === team.entry.id);
   const liveEntry = league.live?.event === team.gw ? league.live.entries[team.entry.id] : undefined;
   const completedGameweeks = new Set(
@@ -54,8 +64,34 @@ function TeamPage() {
     )
     .sort((a, b) => b.event - a.event);
   const historyRounds = [...team.history].sort((a, b) => b.event - a.event);
-  const historyRows = pageItems(historyRounds, historyPage);
-  const h2hRows = pageItems(h2hMatches, h2hPage);
+  const historyRows = pageItems(historyRounds, historyPage, 3);
+  const h2hRows = pageItems(h2hMatches, h2hPage, 3);
+  const upcomingRounds = pageItems(team.upcoming, upcomingPage, 1);
+  const expectedGameweeks = projections?.fdrGameweeks ?? [];
+  const expectedByEntry = new Map(
+    (projections?.expectedLeagueTeams ?? []).map((projection) => [projection.entry, projection]),
+  );
+  const expectedByPlayerId = new Map(
+    (projections?.expectedPlayers ?? []).map((projection) => [projection.id, projection]),
+  );
+  const fdrByTeamId = new Map(
+    (projections?.fdrTeams ?? []).map((fdrTeam) => [fdrTeam.id, fdrTeam]),
+  );
+  const upcomingH2hRounds = team.upcomingH2h.map((match) => {
+    const expectedIndex = expectedGameweeks.indexOf(match.gameweek);
+    return {
+      ...match,
+      ownExpectedPoints:
+        expectedIndex >= 0
+          ? expectedByEntry.get(team.entry.id)?.expectedPoints[expectedIndex] ?? null
+          : null,
+      opponentExpectedPoints:
+        expectedIndex >= 0
+          ? expectedByEntry.get(match.opponentEntry)?.expectedPoints[expectedIndex] ?? null
+          : null,
+    };
+  });
+  const upcomingH2hRows = pageItems(upcomingH2hRounds, upcomingH2hPage, 3);
   const currentHistory = team.history.find((history) => history.event === team.gw);
   const starters = team.picks.filter((pick) => pick.position <= 11).sort((a, b) => a.position - b.position);
   const bench = team.picks.filter((pick) => pick.position > 11).sort((a, b) => a.position - b.position);
@@ -77,6 +113,8 @@ function TeamPage() {
   useEffect(() => {
     setHistoryPage(0);
     setH2hPage(0);
+    setUpcomingPage(0);
+    setUpcomingH2hPage(0);
   }, [team.entry.id]);
 
   return (
@@ -133,7 +171,9 @@ function TeamPage() {
         <nav className="manager-section-nav" aria-label="Điều hướng đội">
           <a className="active" href="#team-squad">Đội hình GW{team.gw}</a>
           <a href="#team-form">Phong độ</a>
+          <a href="#team-h2h-upcoming">H2H sắp tới</a>
           <a href="#team-h2h">Đối đầu H2H</a>
+          <a href="#team-fixtures">Lịch thi đấu</a>
           <a href="#team-chips">Chips & thay người</a>
         </nav>
 
@@ -319,9 +359,74 @@ function TeamPage() {
               </tbody>
             </table>
           </div>
-          <PaginationControls page={historyPage} totalItems={historyRounds.length} onPageChange={setHistoryPage} />
+          <PaginationControls
+            page={historyPage}
+            totalItems={historyRounds.length}
+            onPageChange={setHistoryPage}
+            ariaLabel="Phân trang lịch sử gameweek"
+            pageSize={3}
+          />
           <p className="manager-data-note">
             Điểm cầu thủ hiển thị theo dữ liệu FPL trực tiếp; tổng điểm và hạng lấy từ hồ sơ chính thức của đội.
+          </p>
+        </section>
+
+        <section id="team-h2h-upcoming" className="manager-section manager-history-section">
+          <div className="manager-section-heading">
+            <div>
+              <p className="manager-eyebrow">UPCOMING HEAD-TO-HEAD</p>
+              <h2>Lịch thi đấu H2H</h2>
+              <p>
+                {team.upcomingH2h.length
+                  ? `${team.upcomingH2h.length} vòng H2H tiếp theo · điểm dự kiến theo mô hình FPL.`
+                  : "Không còn lịch H2H phía trước trong mùa giải."}
+              </p>
+            </div>
+          </div>
+          <div className="manager-history-table-wrap">
+            <table className="manager-history-table manager-h2h-table">
+              <thead>
+                <tr>
+                  <th>Vòng</th>
+                  <th>Đối thủ</th>
+                  <th>Expected point · bạn</th>
+                  <th>Expected point · đối thủ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {upcomingH2hRows.length ? upcomingH2hRows.map((match) => (
+                  <tr key={`${match.gameweek}-${match.opponentEntry}`}>
+                    <td>
+                      <strong>GW{match.gameweek}</strong>
+                      {match.deadlineTime ? <small className="manager-h2h-deadline">{formatVietnamDateTime(match.deadlineTime)}</small> : null}
+                    </td>
+                    <td>
+                      <Link
+                        to="/team/$entryId"
+                        params={{ entryId: String(match.opponentEntry) }}
+                        className="manager-data-link"
+                      >
+                        {match.opponentName}
+                      </Link>
+                    </td>
+                    <td className="manager-history-points">{formatExpectedPoints(match.ownExpectedPoints)}</td>
+                    <td className="manager-history-points">{formatExpectedPoints(match.opponentExpectedPoints)}</td>
+                  </tr>
+                )) : (
+                  <tr><td className="manager-empty-cell" colSpan={4}>Chưa có lịch thi đấu H2H sắp tới.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <PaginationControls
+            page={upcomingH2hPage}
+            totalItems={upcomingH2hRounds.length}
+            onPageChange={setUpcomingH2hPage}
+            ariaLabel="Phân trang lịch thi đấu H2H"
+            pageSize={3}
+          />
+          <p className="manager-data-note">
+            Expected point là ước tính dựa trên đội hình đã chốt và mô hình dự điểm của FPL Tools; vòng chưa có dữ liệu hiển thị –.
           </p>
         </section>
 
@@ -388,7 +493,114 @@ function TeamPage() {
               </tbody>
             </table>
           </div>
-          <PaginationControls page={h2hPage} totalItems={h2hMatches.length} onPageChange={setH2hPage} />
+          <PaginationControls
+            page={h2hPage}
+            totalItems={h2hMatches.length}
+            onPageChange={setH2hPage}
+            ariaLabel="Phân trang lịch sử đối đầu"
+            pageSize={3}
+          />
+        </section>
+
+        <section id="team-fixtures" className="manager-section manager-history-section">
+          <div className="manager-section-heading">
+            <div>
+              <p className="manager-eyebrow">UPCOMING GAMEWEEKS</p>
+              <h2>Lịch thi đấu</h2>
+              <p>
+                {team.upcoming.length
+                  ? `${team.upcoming.length} vòng tiếp theo · hiển thị 1 vòng mỗi trang.`
+                  : "Mùa giải hiện không còn vòng đấu nào phía trước."}
+              </p>
+            </div>
+          </div>
+
+          {upcomingRounds.length ? (
+            <div className="manager-fixture-rounds">
+              {upcomingRounds.map((round) => (
+                <article className="manager-fixture-round" key={round.gameweek}>
+                  <header className="manager-fixture-round-heading">
+                    <div>
+                      <span className="manager-fixture-gameweek">GW{round.gameweek}</span>
+                      <span className="manager-fixture-deadline">
+                        Deadline {formatVietnamDateTime(round.deadlineTime)}
+                      </span>
+                    </div>
+                    <strong>
+                      {round.fixtures.length} trận có cầu thủ trong đội
+                    </strong>
+                  </header>
+                  {round.fixtures.length ? (
+                    <div className="manager-fixture-list">
+                      {round.fixtures.map((fixture) => {
+                        const expectedIndex = expectedGameweeks.indexOf(round.gameweek);
+                        return (
+                        <div className="manager-fixture-row" key={fixture.id}>
+                          <div className="manager-fixture-match">
+                            <strong>{fixture.homeTeam} <span>vs</span> {fixture.awayTeam}</strong>
+                            <small>{formatVietnamDateTime(fixture.kickoffTime)}</small>
+                          </div>
+                          <div className="manager-fixture-players" aria-label="Cầu thủ trong trận">
+                            {fixture.players.map((player) => {
+                              const clubId = team.players[player.id]?.team;
+                              const opponentId = player.home
+                                ? fixture.awayTeamId
+                                : fixture.homeTeamId;
+                              const difficulty = clubId !== undefined && expectedIndex >= 0
+                                ? fdrByTeamId
+                                    .get(clubId)
+                                    ?.fixtures[expectedIndex]
+                                    ?.find((fdrFixture) => fdrFixture.opponentId === opponentId)
+                                    ?.difficulty ?? null
+                                : null;
+                              const expectedPoints = expectedIndex >= 0
+                                ? expectedByPlayerId.get(player.id)?.expectedPoints[expectedIndex] ?? null
+                                : null;
+                              const difficultyClass = difficulty === null
+                                ? "is-unknown"
+                                : difficulty <= 2
+                                  ? "is-easy"
+                                  : difficulty === 3
+                                    ? "is-medium"
+                                    : "is-hard";
+                              return (
+                                <span
+                                  className={`manager-fixture-player ${difficultyClass}`}
+                                  key={`${fixture.id}-${player.id}`}
+                                  aria-label={`${player.name}, ${player.home ? "sân nhà" : "sân khách"}, expected point ${formatExpectedPoints(expectedPoints)}, độ khó ${difficulty ?? "chưa có"}`}
+                                  title={`Độ khó FDR ${difficulty ?? "chưa có dữ liệu"}`}
+                                >
+                                  <span className="manager-fixture-player-name">{player.name}</span>
+                                  <small>{player.home ? "Sân nhà" : "Sân khách"}</small>
+                                  <strong className="manager-fixture-player-ep">EP {formatExpectedPoints(expectedPoints)}</strong>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="manager-fixture-empty">
+                      Chưa có lịch trận đấu cho các cầu thủ trong đội ở vòng này.
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="manager-fixture-empty manager-fixture-empty-state">
+              Chưa có vòng đấu tương lai từ dữ liệu FPL.
+            </p>
+          )}
+          <PaginationControls
+            page={upcomingPage}
+            totalItems={team.upcoming.length}
+            onPageChange={setUpcomingPage}
+            ariaLabel="Phân trang lịch thi đấu"
+            pageSize={1}
+          />
         </section>
       </div>
 
@@ -397,27 +609,31 @@ function TeamPage() {
   );
 }
 
-function pageItems<T>(items: T[], page: number): T[] {
-  const start = page * 5;
-  return items.slice(start, start + 5);
+function pageItems<T>(items: T[], page: number, pageSize = 5): T[] {
+  const start = page * pageSize;
+  return items.slice(start, start + pageSize);
 }
 
 function PaginationControls({
   page,
   totalItems,
   onPageChange,
+  ariaLabel,
+  pageSize = 5,
 }: {
   page: number;
   totalItems: number;
   onPageChange: (page: number) => void;
+  ariaLabel: string;
+  pageSize?: number;
 }) {
-  const pageCount = Math.ceil(totalItems / 5);
+  const pageCount = Math.ceil(totalItems / pageSize);
   if (pageCount <= 1) return null;
 
-  const firstItem = page * 5 + 1;
-  const lastItem = Math.min(firstItem + 4, totalItems);
+  const firstItem = page * pageSize + 1;
+  const lastItem = Math.min(firstItem + pageSize - 1, totalItems);
   return (
-    <nav className="manager-pagination" aria-label="Phân trang gameweek">
+    <nav className="manager-pagination" aria-label={ariaLabel}>
       <span>Hiển thị {firstItem}–{lastItem} / {totalItems}</span>
       <div>
         <button type="button" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
@@ -430,6 +646,36 @@ function PaginationControls({
       </div>
     </nav>
   );
+}
+
+function formatVietnamDateTime(value: string | null): string {
+  if (!value) return "Chưa xếp lịch";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Chưa xếp lịch";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    weekday: "short",
+    day: "numeric",
+    month: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? "";
+  const weekday = ({
+    Mon: "Thứ 2",
+    Tue: "Thứ 3",
+    Wed: "Thứ 4",
+    Thu: "Thứ 5",
+    Fri: "Thứ 6",
+    Sat: "Thứ 7",
+    Sun: "CN",
+  } as Record<string, string>)[part("weekday")] ?? part("weekday");
+  const month = [
+    "", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+  ][Number(part("month"))] ?? part("month");
+  return `${part("hour")}:${part("minute")} ${weekday}, ${part("day")} thg ${month}`;
 }
 
 function TeamPlayerCard({

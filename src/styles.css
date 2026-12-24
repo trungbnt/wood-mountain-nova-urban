@@ -2458,6 +2458,153 @@
   padding-bottom: 1rem;
 }
 
+.manager-fixture-rounds {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.manager-fixture-round {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 0.95rem;
+  background: var(--color-bg);
+}
+
+.manager-fixture-round-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.7rem 0.85rem;
+}
+
+.manager-fixture-round-heading > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.manager-fixture-gameweek {
+  border-radius: 999px;
+  background: rgb(31 175 74 / 13%);
+  color: var(--color-primary);
+  padding: 0.28rem 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.manager-fixture-deadline,
+.manager-fixture-round-heading > strong {
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.manager-fixture-list {
+  display: grid;
+}
+
+.manager-fixture-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 0.8rem;
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.7rem 0.85rem;
+}
+
+.manager-fixture-row:last-child {
+  border-bottom: 0;
+}
+
+.manager-fixture-match {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.manager-fixture-match strong {
+  font-size: 0.78rem;
+}
+
+.manager-fixture-match strong span,
+.manager-fixture-match small {
+  color: var(--color-muted);
+}
+
+.manager-fixture-match small {
+  font-size: 0.65rem;
+}
+
+.manager-fixture-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.manager-fixture-player {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.65rem;
+  background: var(--color-surface);
+  padding: 0.35rem 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.manager-fixture-player small {
+  color: var(--color-muted);
+  font-size: 0.58rem;
+  font-weight: 500;
+}
+
+.manager-fixture-player.is-easy {
+  border-color: rgb(34 197 94 / 48%);
+  background: rgb(34 197 94 / 13%);
+  color: #4ade80;
+}
+
+.manager-fixture-player.is-medium {
+  border-color: rgb(234 179 8 / 48%);
+  background: rgb(234 179 8 / 13%);
+  color: #facc15;
+}
+
+.manager-fixture-player.is-hard {
+  border-color: rgb(239 68 68 / 48%);
+  background: rgb(239 68 68 / 13%);
+  color: #f87171;
+}
+
+.manager-fixture-player.is-unknown {
+  border-style: dashed;
+}
+
+.manager-fixture-player-ep {
+  border-left: 1px solid currentColor;
+  padding-left: 0.4rem;
+  font-size: 0.61rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.manager-fixture-empty {
+  margin: 0;
+  color: var(--color-muted);
+  padding: 0.7rem 0.85rem;
+  font-size: 0.7rem;
+}
+
+.manager-fixture-empty-state {
+  border: 1px dashed var(--color-line);
+  border-radius: 0.85rem;
+}
+
 .manager-history-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--color-line);
@@ -2494,6 +2641,16 @@
 
 .manager-history-table tbody tr:hover {
   background: var(--color-surface-hover);
+}
+
+.manager-h2h-deadline {
+  display: block;
+  margin-top: 0.28rem;
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 .manager-data-link {
@@ -2711,6 +2868,11 @@
   .manager-pagination {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .manager-fixture-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
   }
 
   .manager-score-card {
