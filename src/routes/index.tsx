@@ -106,8 +106,7 @@ function Home() {
         </div>
       </section>
 
-      <section className="mt-6 grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <div className="space-y-4">
+      <section className="mt-6 grid gap-4 xl:grid-cols-2 xl:items-start">
         <div className="overflow-hidden rounded-card border border-line bg-surface">
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
             <div className="flex items-center gap-3">
@@ -146,18 +145,6 @@ function Home() {
               </li>
             ))}
           </ol>
-        </div>
-
-        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="font-display text-2xl">Bảng thành tích</h2>
-              <p className="mt-1 text-xs text-muted">20 đội · giải mùa và CocoChip tạm tính theo thành tích hiện tại.</p>
-            </div>
-            <Link to="/achievements" className="text-sm font-semibold text-primary hover:underline">Chi tiết →</Link>
-          </div>
-          <MoneyLeaderboard rows={awardSummary.leaderboard} />
-        </section>
         </div>
 
         <div className="overflow-hidden rounded-card border border-line bg-surface">
@@ -199,6 +186,18 @@ function Home() {
             <p className="px-5 py-8 text-center text-sm text-muted">Chưa có cặp đấu cho vòng này.</p>
           )}
         </div>
+      </section>
+
+      <section className="mt-4 rounded-card border border-line bg-surface p-5 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold tracking-[0.16em] text-primary">GIẢI THƯỞNG MÙA</p>
+            <h2 className="mt-1 font-display text-2xl">Bảng thành tích</h2>
+            <p className="mt-1 text-xs text-muted">20 đội · giải mùa và CocoChip tạm tính theo thành tích hiện tại.</p>
+          </div>
+          <Link to="/achievements" className="rounded-xl border border-line px-3 py-2 text-sm font-semibold text-primary transition hover:bg-bg">Xem chi tiết <span aria-hidden="true">→</span></Link>
+        </div>
+        <MoneyLeaderboard rows={awardSummary.leaderboard} />
       </section>
 
       <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
