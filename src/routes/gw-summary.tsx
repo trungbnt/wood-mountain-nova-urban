@@ -62,6 +62,7 @@ function GwSummaryPage() {
   };
 
   const date = new Date(data.deadline).toLocaleDateString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
     day: "2-digit",
     month: "long",
     year: "numeric",
@@ -421,6 +422,7 @@ function formatKickoff(kickoffTime: string | null) {
   const kickoff = new Date(kickoffTime);
   if (Number.isNaN(kickoff.getTime())) return "Chưa chốt lịch";
   return kickoff.toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
     day: "2-digit",
     month: "short",
     hour: "2-digit",
