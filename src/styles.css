@@ -906,6 +906,35 @@
   gap: 0.5rem;
 }
 
+.live-event-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.live-event-picker select {
+  min-height: 2.75rem;
+  appearance: none;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 0 2.1rem 0 0.9rem;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.live-event-picker > svg {
+  position: absolute;
+  right: 0.7rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  pointer-events: none;
+  color: var(--color-muted);
+}
+
 .live-status {
   display: inline-flex;
   height: 2.75rem;

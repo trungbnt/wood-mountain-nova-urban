@@ -1,10 +1,12 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
-import { ChevronDown, RefreshCw, Wallet } from "lucide-react";
-import { getLeague, type LiveEntry, type LivePlayer } from "@/lib/fpl";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { ChevronDown, RefreshCw } from "lucide-react";
+import { getLeague, getLeagueEvent, type LiveEntry, type LivePlayer, type LiveScore } from "@/lib/fpl";
 import { Shell } from "@/components/shell";
 import { PlayerPhoto } from "@/components/player-photo";
 import { PlayerProfileDialog } from "@/components/player-profile-dialog";
+import { getLiveGameweekId } from "@/lib/fpl-live-gameweek";
 
 export const Route = createFileRoute("/live")({
   loader: () => getLeague(),
@@ -14,13 +16,56 @@ export const Route = createFileRoute("/live")({
 function Live() {
   const data = Route.useLoaderData();
   const router = useRouter();
-  const current = data.events.find((e) => e.is_current)?.id;
+  const defaultGameweek = getLiveGameweekId(data.events);
+  const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
+  const current = selectedEventId ?? defaultGameweek;
+  const selectedEvent = data.events.find((event) => event.id === current);
+  const pastEvents = data.events.filter((event) => event.finished).sort((a, b) => b.id - a.id);
   const [expandedMatch, setExpandedMatch] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  const [pastLive, setPastLive] = useState<LiveScore | null>(null);
+  const [pastLiveLoading, setPastLiveLoading] = useState(false);
+  const [pastLiveError, setPastLiveError] = useState<string | null>(null);
+  const loadLeagueEvent = useServerFn(getLeagueEvent);
   const liveOn = current !== undefined && data.live?.event === current;
+  const viewingPastEvent = selectedEvent?.finished === true;
+  const eventLive = data.live?.event === current
+    ? data.live
+    : pastLive?.event === current
+      ? pastLive
+      : null;
   const rows = current === undefined ? [] : data.matches.filter((m) => m.event === current);
+
+  useEffect(() => {
+    if (!viewingPastEvent || current === undefined || data.live?.event === current) {
+      setPastLive(null);
+      setPastLiveLoading(false);
+      setPastLiveError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setPastLiveLoading(true);
+    setPastLiveError(null);
+    void loadLeagueEvent({ data: { eventId: current } })
+      .then((result) => {
+        if (!cancelled) setPastLive(result);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setPastLiveError(error instanceof Error ? error.message : "Không tải được đội hình vòng này.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPastLiveLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [current, data.live?.event, loadLeagueEvent, viewingPastEvent]);
 
   const refreshLive = async () => {
     setRefreshing(true);
@@ -39,11 +84,31 @@ function Live() {
       <div className="live-head">
         <div>
           <p className="live-kicker">
-            MUSVN · {liveOn ? "Live H2H" : "Điểm chính thức"} · GW{current ?? "—"}
+            MUSVN · {liveOn ? "Live H2H" : viewingPastEvent ? "Kết quả chính thức" : "Điểm FPL"} · GW{current ?? "—"}
           </p>
           <h1>Vòng đấu</h1>
         </div>
         <div className="live-controls">
+          {pastEvents.length > 0 ? (
+            <label className="live-event-picker">
+              <span className="sr-only">Xem lại vòng đã diễn ra</span>
+              <select
+                aria-label="Xem lại vòng đã diễn ra"
+                value={viewingPastEvent ? current : ""}
+                onChange={(event) =>
+                  setSelectedEventId(event.target.value ? Number(event.target.value) : null)
+                }
+              >
+                <option value="">Vòng hiện tại / tiếp theo</option>
+                {pastEvents.map((event) => (
+                  <option key={event.id} value={event.id}>
+                    {event.name} · đã kết thúc
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </label>
+          ) : null}
           {liveOn ? (
             <span className="live-status">Đang live</span>
           ) : (
@@ -66,8 +131,8 @@ function Live() {
         {rows.map((m) => {
           const p1 = m.entry_1_points;
           const p2 = m.entry_2_points;
-          const e1 = data.live?.entries[m.entry_1_entry];
-          const e2 = data.live?.entries[m.entry_2_entry];
+          const e1 = eventLive?.entries[m.entry_1_entry];
+          const e2 = eventLive?.entries[m.entry_2_entry];
           const expanded = expandedMatch === m.id;
           const leftTone = scoreTone(p1, p2);
           const rightTone = scoreTone(p2, p1);
@@ -90,25 +155,22 @@ function Live() {
                 <ChevronDown className="live-expand-icon" />
               </button>
               <div id={`live-details-${m.id}`} className="live-details" hidden={!expanded}>
-                <MatchMeta
-                  leftName={m.entry_1_name}
-                  rightName={m.entry_2_name}
-                  left={e1}
-                  right={e2}
-                  leftPoints={p1}
-                  rightPoints={p2}
-                  leftTone={leftTone}
-                  rightTone={rightTone}
-                />
                 {e1 && e2 ? (
-                  <LineupComparison
-                    left={e1}
-                    right={e2}
-                    onPlayerSelect={setSelectedPlayerId}
-                  />
+                  <>
+                    <ChipRow left={e1} right={e2} />
+                    <LineupComparison
+                      left={e1}
+                      right={e2}
+                      onPlayerSelect={setSelectedPlayerId}
+                    />
+                  </>
+                ) : pastLiveLoading && viewingPastEvent ? (
+                  <p className="live-details-empty">Đang tải đội hình và thông số của vòng đấu…</p>
+                ) : pastLiveError && viewingPastEvent ? (
+                  <p className="live-details-empty" role="alert">{pastLiveError}</p>
                 ) : (
                   <p className="live-details-empty">
-                    Đội hình chi tiết chỉ có trong vòng đấu đang được cập nhật trực tiếp.
+                    Đội hình chi tiết chưa có cho vòng này.
                   </p>
                 )}
               </div>
@@ -117,7 +179,7 @@ function Live() {
         })}
         {rows.length === 0 ? (
           <li className="text-sm text-muted">
-            {current === undefined ? "Chưa có vòng đấu hiện tại." : "Chưa có cặp đấu cho vòng này."}
+            {current === undefined ? "Chưa có vòng đấu hiện tại hoặc tiếp theo." : "Chưa có cặp đấu cho vòng này."}
           </li>
         ) : null}
       </ul>
@@ -172,60 +234,6 @@ function scoreTone(points: number, opposingPoints: number): ScoreTone {
   return "draw";
 }
 
-function MatchMeta({
-  leftName,
-  rightName,
-  left,
-  right,
-  leftPoints,
-  rightPoints,
-  leftTone,
-  rightTone,
-}: {
-  leftName: string;
-  rightName: string;
-  left?: LiveEntry;
-  right?: LiveEntry;
-  leftPoints: number;
-  rightPoints: number;
-  leftTone: ScoreTone;
-  rightTone: ScoreTone;
-}) {
-  return (
-    <>
-      <div className="live-team-meta">
-        <div className={`live-team-meta-side ${leftTone}`}>
-          <strong>{leftName}</strong>
-          <span>£{left?.teamValue.toFixed(1) ?? "—"}m</span>
-        </div>
-        <div className="live-metric-label"><Wallet /> Trong ngân sách</div>
-        <div className={`live-team-meta-side live-team-meta-right ${rightTone}`}>
-          <strong>{rightName}</strong>
-          <span>£{right?.teamValue.toFixed(1) ?? "—"}m</span>
-        </div>
-      </div>
-      <div className="live-value-grid">
-        <div>
-          <strong>£{left?.bank.toFixed(1) ?? "0.0"}m</strong>
-        </div>
-        <div className="live-score">
-          <b className={leftTone}>{leftPoints}</b>
-          <span>–</span>
-          <b className={rightTone}>{rightPoints}</b>
-        </div>
-        <div>
-          <strong>£{right?.bank.toFixed(1) ?? "0.0"}m</strong>
-        </div>
-      </div>
-      <div className="live-team-value-grid">
-        <span>Giá trị đội hình</span>
-        <ChipRow left={left} right={right} />
-        <span>Giá trị đội hình</span>
-      </div>
-    </>
-  );
-}
-
 function ChipRow({ left, right }: { left?: LiveEntry; right?: LiveEntry }) {
   const chipCode: Record<string, string> = {
     freehit: "FH",
@@ -237,8 +245,10 @@ function ChipRow({ left, right }: { left?: LiveEntry; right?: LiveEntry }) {
     triple_captain: "TC",
     "3xc": "3XC",
   };
-  const leftChips = left?.chipsUsed.map((chip) => chipCode[chip] ?? chip).join(" ") ?? "";
-  const rightChips = right?.chipsUsed.map((chip) => chipCode[chip] ?? chip).join(" ") ?? "";
+  const formatChips = (chips: LiveEntry["chipsUsed"] | undefined) =>
+    chips?.map((chip) => `${chipCode[chip.name] ?? chip.name} (GW${chip.event})`).join(" · ") ?? "";
+  const leftChips = formatChips(left?.chipsUsed);
+  const rightChips = formatChips(right?.chipsUsed);
   return (
     <div className="live-chip-row" title="Chip đã dùng">
       <span>{leftChips || "—"}</span>
@@ -266,14 +276,14 @@ function LineupComparison({
   const common = leftStarting.filter((player) => rightIds.has(player.id));
   const leftDifferent = leftStarting.filter((player) => !rightIds.has(player.id));
   const rightDifferent = rightStarting.filter((player) => !leftIds.has(player.id));
-  const differentCount = leftDifferent.length + rightDifferent.length;
+  const differentCount = leftDifferent.length;
   const benchCommonCount = leftBench.filter((leftPlayer) =>
     rightBench.some((rightPlayer) => rightPlayer.id === leftPlayer.id),
   ).length;
 
   return (
     <div className="live-lineups">
-      <SectionTitle tone="pink" label={`Cầu thủ khác nhau (${differentCount} / 11)`} />
+      <SectionTitle tone="pink" label={`Cầu thủ khác nhau (${differentCount} / 11 mỗi đội)`} />
       {buildDifferenceRows(leftDifferent, rightDifferent).map((row, index) => (
         <PlayerPair
           key={`${row.left?.id ?? "l"}-${row.right?.id ?? "r"}-${index}`}

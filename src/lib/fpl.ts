@@ -69,7 +69,7 @@ export type LiveEntry = {
   bank: number;
   transfers: number | null;
   transferCost: number;
-  chipsUsed: string[];
+  chipsUsed: { name: string; event: number }[];
   players: LivePlayer[];
 };
 
@@ -326,7 +326,7 @@ async function loadLive(
         transferCost: pack.body.entry_history.event_transfers_cost ?? 0,
         chipsUsed: pack.chips
           .filter((chip) => chip.event <= eventId)
-          .map((chip) => chip.name),
+          .map((chip) => ({ name: chip.name, event: chip.event })),
         players: [
           ...active.map((pick) => toPlayer(pick, false)),
           ...bench.map((pick) => toPlayer(pick, true)),
@@ -341,6 +341,32 @@ async function loadLive(
 export const getLeague = createServerFn({ method: "GET" }).handler(async () => {
   return loadBundle();
 });
+
+const eventLiveCache = new Map<number, { at: number; data: LiveScore }>();
+
+export const getLeagueEvent = createServerFn({ method: "GET" })
+  .validator((d: { eventId: number }) => {
+    const eventId = Number(d?.eventId);
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+      throw new Error("Gameweek không hợp lệ");
+    }
+    return { eventId };
+  })
+  .handler(async ({ data }) => {
+    const cached = eventLiveCache.get(data.eventId);
+    if (cached && Date.now() - cached.at < TTL) return cached.data;
+
+    const bundle = await loadBundle();
+    const event = bundle.events.find((item) => item.id === data.eventId);
+    if (!event?.finished) throw new Error("Chỉ có thể tải đội hình của vòng đã kết thúc");
+
+    const live = await loadLive(
+      data.eventId,
+      bundle.standings.map((standing) => standing.entry),
+    );
+    eventLiveCache.set(data.eventId, { at: Date.now(), data: live });
+    return live;
+  });
 
 export type Pick = {
   element: number;
