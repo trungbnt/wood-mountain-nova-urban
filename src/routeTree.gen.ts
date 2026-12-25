@@ -19,6 +19,7 @@ import { Route as SeriesRouteImport } from './routes/series'
 import { Route as StandingsRouteImport } from './routes/standings'
 import { Route as TeamEntryIdRouteImport } from './routes/team.$entryId'
 import { Route as ApiCronFplPriceSnapshotRouteImport } from './routes/api/cron/fpl-price-snapshot'
+import { Route as ApiPlayerPhotoPhotoIdRouteImport } from './routes/api/player-photo.$photoId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -70,6 +71,11 @@ const ApiCronFplPriceSnapshotRoute = ApiCronFplPriceSnapshotRouteImport.update({
   path: '/api/cron/fpl-price-snapshot',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPlayerPhotoPhotoIdRoute = ApiPlayerPhotoPhotoIdRouteImport.update({
+  id: '/api/player-photo/$photoId',
+  path: '/api/player-photo/$photoId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/standings': typeof StandingsRoute
   '/team/$entryId': typeof TeamEntryIdRoute
   '/api/cron/fpl-price-snapshot': typeof ApiCronFplPriceSnapshotRoute
+  '/api/player-photo/$photoId': typeof ApiPlayerPhotoPhotoIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -94,6 +101,7 @@ export interface FileRoutesByTo {
   '/standings': typeof StandingsRoute
   '/team/$entryId': typeof TeamEntryIdRoute
   '/api/cron/fpl-price-snapshot': typeof ApiCronFplPriceSnapshotRoute
+  '/api/player-photo/$photoId': typeof ApiPlayerPhotoPhotoIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   '/standings': typeof StandingsRoute
   '/team/$entryId': typeof TeamEntryIdRoute
   '/api/cron/fpl-price-snapshot': typeof ApiCronFplPriceSnapshotRoute
+  '/api/player-photo/$photoId': typeof ApiPlayerPhotoPhotoIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,6 +130,7 @@ export interface FileRouteTypes {
     | '/standings'
     | '/team/$entryId'
     | '/api/cron/fpl-price-snapshot'
+    | '/api/player-photo/$photoId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -133,6 +143,7 @@ export interface FileRouteTypes {
     | '/standings'
     | '/team/$entryId'
     | '/api/cron/fpl-price-snapshot'
+    | '/api/player-photo/$photoId'
   id:
     | '__root__'
     | '/'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/standings'
     | '/team/$entryId'
     | '/api/cron/fpl-price-snapshot'
+    | '/api/player-photo/$photoId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,6 +170,7 @@ export interface RootRouteChildren {
   StandingsRoute: typeof StandingsRoute
   TeamEntryIdRoute: typeof TeamEntryIdRoute
   ApiCronFplPriceSnapshotRoute: typeof ApiCronFplPriceSnapshotRoute
+  ApiPlayerPhotoPhotoIdRoute: typeof ApiPlayerPhotoPhotoIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -232,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronFplPriceSnapshotRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/player-photo/$photoId': {
+      id: '/api/player-photo/$photoId'
+      path: '/api/player-photo/$photoId'
+      fullPath: '/api/player-photo/$photoId'
+      preLoaderRoute: typeof ApiPlayerPhotoPhotoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -246,6 +266,7 @@ const rootRouteChildren: RootRouteChildren = {
   StandingsRoute: StandingsRoute,
   TeamEntryIdRoute: TeamEntryIdRoute,
   ApiCronFplPriceSnapshotRoute: ApiCronFplPriceSnapshotRoute,
+  ApiPlayerPhotoPhotoIdRoute: ApiPlayerPhotoPhotoIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

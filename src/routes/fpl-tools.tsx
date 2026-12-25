@@ -726,6 +726,27 @@ async function createPriceChangesImage({
 }) {
   const rows = Math.max(1, Math.min(10, Math.max(risers.length, fallers.length)));
   const height = 340 + rows * 78;
+  const playerPhotos = new Map<number, string>();
+  await Promise.all(
+    [...risers, ...fallers].map(async (player) => {
+      const photoId = player.photo.match(/^(\d+)(?:\.[a-z]+)?$/i)?.[1];
+      if (!photoId) return;
+      try {
+        const response = await fetch(`/api/player-photo/${photoId}`);
+        if (!response.ok) return;
+        const photoBlob = await response.blob();
+        const dataUrl = await new Promise<string | null>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(photoBlob);
+        });
+        if (dataUrl) playerPhotos.set(player.id, dataUrl);
+      } catch {
+        // Keep the initials fallback when the FPL photo is unavailable.
+      }
+    }),
+  );
   const columnMarkup = (players: MarketPlayer[], x: number, title: string, color: string, sign: string) => {
     const shown = players.slice(0, 10);
     return `<rect x="${x}" y="220" width="536" height="${height - 264}" rx="24" fill="#ffffff" stroke="#e3e9e6"/>
@@ -735,7 +756,11 @@ async function createPriceChangesImage({
       ${shown.map((player, index) => {
         const y = 316 + index * 78;
         const initials = escapeSvg(player.name.split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase());
-        return `<circle cx="${x + 39}" cy="${y}" r="22" fill="#eef4f1"/><text x="${x + 39}" y="${y + 7}" text-anchor="middle" fill="#234d3b" font-size="14" font-weight="700">${initials}</text>
+        const photo = playerPhotos.get(player.id);
+        const avatar = photo
+          ? `<defs><clipPath id="player-photo-${player.id}"><circle cx="${x + 39}" cy="${y}" r="22"/></clipPath></defs><image href="${photo}" x="${x + 17}" y="${y - 22}" width="44" height="44" preserveAspectRatio="xMidYMid slice" clip-path="url(#player-photo-${player.id})"/>`
+          : `<circle cx="${x + 39}" cy="${y}" r="22" fill="#eef4f1"/><text x="${x + 39}" y="${y + 7}" text-anchor="middle" fill="#234d3b" font-size="14" font-weight="700">${initials}</text>`;
+        return `${avatar}
           <text x="${x + 76}" y="${y - 2}" fill="#18251e" font-size="19" font-weight="700">${escapeSvg(player.name)}</text>
           <text x="${x + 76}" y="${y + 22}" fill="#718077" font-size="14">${escapeSvg(player.teamShort)} · £${player.price.toFixed(1)}m</text>
           <text x="${x + 510}" y="${y + 7}" text-anchor="end" fill="${color}" font-size="19" font-weight="800">${sign}£${Math.abs(player.priceChange).toFixed(1)}</text>
