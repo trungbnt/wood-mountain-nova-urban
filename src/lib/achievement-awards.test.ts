@@ -14,9 +14,9 @@ const sample: AchievementData = {
     average_entry_score: 60,
   })),
   teams: [
-    { entry: 1, name: "Alpha", manager: "A", rank: 1, chipsUsed: 2, usedTripleCaptain: true, usedBenchBoost: true, tripleCaptainPoints: 60, benchBoostPoints: 18 },
-    { entry: 2, name: "Bravo", manager: "B", rank: 2, chipsUsed: 1, usedTripleCaptain: true, usedBenchBoost: true, tripleCaptainPoints: 60, benchBoostPoints: 18 },
-    { entry: 3, name: "Charlie", manager: "C", rank: 3, chipsUsed: 0, usedTripleCaptain: false, usedBenchBoost: false, tripleCaptainPoints: 0, benchBoostPoints: 0 },
+    { entry: 1, name: "Alpha", manager: "A", rank: 1, chipsUsed: 2, usedTripleCaptain: true, usedBenchBoost: true, tripleCaptainPoints: 60, tripleCaptainBestPoints: 36, tripleCaptainBestEvents: [3], benchBoostPoints: 18 },
+    { entry: 2, name: "Bravo", manager: "B", rank: 2, chipsUsed: 1, usedTripleCaptain: true, usedBenchBoost: true, tripleCaptainPoints: 60, tripleCaptainBestPoints: 40, tripleCaptainBestEvents: [4], benchBoostPoints: 18 },
+    { entry: 3, name: "Charlie", manager: "C", rank: 3, chipsUsed: 0, usedTripleCaptain: false, usedBenchBoost: false, tripleCaptainPoints: 0, tripleCaptainBestPoints: 0, tripleCaptainBestEvents: [], benchBoostPoints: 0 },
   ],
   matches: [
     { id: 1, event: 1, entry_1_entry: 1, entry_1_name: "Alpha", entry_1_player_name: "A", entry_1_points: 80, entry_2_entry: 2, entry_2_name: "Bravo", entry_2_player_name: "B", entry_2_points: 70, entry_1_win: 1, entry_1_draw: 0, entry_1_loss: 0 },
@@ -52,6 +52,7 @@ test("adds provisional season and CocoChip prizes to the 20-team money ranking",
   assert.equal(summary.chips[1].prizePerTeam, 50_000);
   assert.equal(summary.chips[2].prizePerTeam, 50_000);
   assert.equal(summary.leaderboard.length, 3);
+  assert.ok(summary.leaderboard.every((row, index, rows) => index === 0 || rows[index - 1].total >= row.total));
   assert.equal(summary.leaderboard[0].team.name, "Alpha");
   assert.equal(summary.leaderboard[0].confirmed, 120_000);
   assert.equal(summary.leaderboard[0].provisional, 1_200_000);

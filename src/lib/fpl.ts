@@ -354,6 +354,8 @@ export type AchievementData = {
     usedTripleCaptain: boolean;
     usedBenchBoost: boolean;
     tripleCaptainPoints: number;
+    tripleCaptainBestPoints: number;
+    tripleCaptainBestEvents: number[];
     benchBoostPoints: number;
   }[];
 };
@@ -440,9 +442,17 @@ export const getAchievementData = createServerFn({ method: "GET" }).handler(
       teams: bundle.standings.map((standing) => {
         const history = historiesByEntry.get(standing.entry);
         const chips = history?.chips ?? [];
-        const tripleCaptainPoints = chips
+        const tripleCaptainUses = chips
           .filter((chip) => ["3xc", "triplecaptain", "triple_captain"].includes(chip.name.toLowerCase()))
-          .reduce((sum, chip) => sum + (captainPicks.get(`${standing.entry}:${chip.event}`) ?? 0), 0);
+          .map((chip) => ({
+            event: chip.event,
+            points: captainPicks.get(`${standing.entry}:${chip.event}`) ?? 0,
+          }));
+        const tripleCaptainPoints = tripleCaptainUses.reduce((sum, use) => sum + use.points, 0);
+        const tripleCaptainBestPoints = Math.max(0, ...tripleCaptainUses.map((use) => use.points));
+        const tripleCaptainBestEvents = tripleCaptainUses
+          .filter((use) => use.points === tripleCaptainBestPoints)
+          .map((use) => use.event);
         const benchBoostPoints = chips
           .filter((chip) => ["bboost", "benchboost", "bench_boost"].includes(chip.name.toLowerCase()))
           .reduce(
@@ -463,6 +473,8 @@ export const getAchievementData = createServerFn({ method: "GET" }).handler(
             ["bboost", "benchboost", "bench_boost"].includes(chip.name.toLowerCase()),
           ),
           tripleCaptainPoints,
+          tripleCaptainBestPoints,
+          tripleCaptainBestEvents,
           benchBoostPoints,
         };
       }),

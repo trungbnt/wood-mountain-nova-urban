@@ -110,7 +110,9 @@ function AchievementsPage() {
                           ? `${award.measure} chip còn lại`
                           : award.key === "benchBoost"
                             ? `${award.measure} điểm tổng Gameweek khi dùng BB`
-                            : `${award.measure} điểm Triple Captain`}
+                          : award.key === "tripleCaptain"
+                            ? `${award.measure} điểm TC cộng dồn`
+                            : `${award.measure} điểm tổng Gameweek khi dùng BB`}
                       </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-sm font-bold text-primary">{currency(award.prizePerTeam)} / đội</span>
@@ -118,7 +120,16 @@ function AchievementsPage() {
                   <ul className="mt-3 space-y-1.5">
                     {award.teams.map((team) => (
                       <li key={team.entry} className="flex items-center justify-between gap-3 rounded-lg border border-line/70 px-3 py-2 text-sm">
-                        <TeamLink entry={team.entry} name={team.name} />
+                        <div className="min-w-0">
+                          <TeamLink entry={team.entry} name={team.name} />
+                          {award.key === "tripleCaptain" ? (
+                            <p className="mt-0.5 text-[11px] text-muted">
+                              TC cao nhất: {team.tripleCaptainBestEvents.length
+                                ? team.tripleCaptainBestEvents.map((event) => `GW${event}`).join(", ")
+                                : "chưa có dữ liệu vòng"} · {team.tripleCaptainBestPoints}đ
+                            </p>
+                          ) : null}
+                        </div>
                         <span className="shrink-0 text-xs font-semibold text-muted">{currency(award.prizePerTeam)}</span>
                       </li>
                     ))}

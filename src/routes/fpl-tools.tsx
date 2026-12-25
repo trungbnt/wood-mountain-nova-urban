@@ -5,6 +5,8 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpDown,
+  Camera,
+  Share2,
   Search,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -44,6 +46,8 @@ function FplToolsPage() {
   const [tab, setTab] = useState<ToolTab>("prices");
   const [sortEasyFirst, setSortEasyFirst] = useState(true);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  const [imageAction, setImageAction] = useState<"idle" | "working">("idle");
+  const [imageMessage, setImageMessage] = useState("");
   const [horizon, setHorizon] = useState(
     Math.min(6, data.fdrGameweeks.length) || 1,
   );
@@ -61,6 +65,38 @@ function FplToolsPage() {
       : data.priceSnapshotStatus === "storage-unavailable"
         ? "Chưa có dữ liệu lịch sử để thống kê biến động giá hằng ngày."
         : "Biến động hằng ngày sẽ hiện sau khi có hai snapshot lúc 07:00 liên tiếp.";
+
+  async function savePriceImage(share: boolean) {
+    setImageAction("working");
+    setImageMessage("");
+    try {
+      const file = await createPriceChangesImage({
+        risers: data.risers,
+        fallers: data.fallers,
+        date: formatSnapshotDate(data.priceSnapshotDate),
+        description: priceChangesDescription,
+      });
+      if (share && navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Biến động giá FPL · MUSVN" });
+        setImageMessage("Đã mở bảng chia sẻ — chọn Messenger để gửi ảnh.");
+      } else {
+        const downloadUrl = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = downloadUrl;
+        link.download = file.name;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1_000);
+        setImageMessage(share
+          ? "Thiết bị chưa hỗ trợ chia sẻ ảnh trực tiếp. Ảnh đã tải xuống để bạn đính kèm trong Messenger."
+          : "Ảnh biến động giá đã được tải xuống.");
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setImageMessage(error instanceof Error ? error.message : "Chưa thể tạo ảnh lúc này.");
+    } finally {
+      setImageAction("idle");
+    }
+  }
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -159,8 +195,19 @@ function FplToolsPage() {
                   Việt Nam
                 </p>
               </div>
-              <span className="fpl-panel-tag">£ · triệu</span>
+              <div className="price-share-actions">
+                <span className="fpl-panel-tag">£ · triệu</span>
+                <button type="button" className="price-share-button" onClick={() => void savePriceImage(false)} disabled={imageAction === "working"}>
+                  <Camera aria-hidden="true" />
+                  <span>Chụp ảnh</span>
+                </button>
+                <button type="button" className="price-share-button primary" onClick={() => void savePriceImage(true)} disabled={imageAction === "working"}>
+                  <Share2 aria-hidden="true" />
+                  <span>{imageAction === "working" ? "Đang tạo ảnh…" : "Chia sẻ ảnh"}</span>
+                </button>
+              </div>
             </div>
+            {imageMessage ? <p className="price-share-message" role="status">{imageMessage}</p> : null}
             <div className="market-columns">
               <MarketColumn
                 title="Tăng giá"
@@ -654,6 +701,76 @@ function formatSnapshotDate(date: string | null) {
   if (!date) return "—";
   const [year, month, day] = date.split("-");
   return `${day}/${month}/${year}`;
+}
+
+function escapeSvg(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&apos;",
+  })[character] ?? character);
+}
+
+async function createPriceChangesImage({
+  risers,
+  fallers,
+  date,
+  description,
+}: {
+  risers: MarketPlayer[];
+  fallers: MarketPlayer[];
+  date: string;
+  description: string;
+}) {
+  const rows = Math.max(1, Math.min(10, Math.max(risers.length, fallers.length)));
+  const height = 340 + rows * 78;
+  const columnMarkup = (players: MarketPlayer[], x: number, title: string, color: string, sign: string) => {
+    const shown = players.slice(0, 10);
+    return `<rect x="${x}" y="220" width="536" height="${height - 264}" rx="24" fill="#ffffff" stroke="#e3e9e6"/>
+      <path d="M${x + 1} 244a24 24 0 0 1 24-24h488a24 24 0 0 1 24 24v38H${x + 1}z" fill="${color}"/>
+      <text x="${x + 28}" y="260" fill="#ffffff" font-size="25" font-weight="700">${title}</text>
+      <text x="${x + 510}" y="260" text-anchor="end" fill="#ffffff" font-size="20" font-weight="600">${players.length}</text>
+      ${shown.map((player, index) => {
+        const y = 316 + index * 78;
+        const initials = escapeSvg(player.name.split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase());
+        return `<circle cx="${x + 39}" cy="${y}" r="22" fill="#eef4f1"/><text x="${x + 39}" y="${y + 7}" text-anchor="middle" fill="#234d3b" font-size="14" font-weight="700">${initials}</text>
+          <text x="${x + 76}" y="${y - 2}" fill="#18251e" font-size="19" font-weight="700">${escapeSvg(player.name)}</text>
+          <text x="${x + 76}" y="${y + 22}" fill="#718077" font-size="14">${escapeSvg(player.teamShort)} · £${player.price.toFixed(1)}m</text>
+          <text x="${x + 510}" y="${y + 7}" text-anchor="end" fill="${color}" font-size="19" font-weight="800">${sign}£${Math.abs(player.priceChange).toFixed(1)}</text>
+          ${index < shown.length - 1 ? `<path d="M${x + 24} ${y + 42}h488" stroke="#edf1ee"/>` : ""}`;
+      }).join("")}
+      ${players.length === 0 ? `<text x="${x + 268}" y="340" text-anchor="middle" fill="#718077" font-size="16">Chưa có cầu thủ trong danh sách</text>` : ""}`;
+  };
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${height}" viewBox="0 0 1200 ${height}">
+    <rect width="1200" height="${height}" fill="#f3f7f4"/>
+    <text x="64" y="66" fill="#26724e" font-size="16" font-weight="800" letter-spacing="2">MUSVN · FANTASY PREMIER LEAGUE</text>
+    <text x="64" y="130" fill="#15241b" font-size="42" font-weight="800">Biến động giá</text>
+    <text x="64" y="170" fill="#68766d" font-size="17">${escapeSvg(description)}</text>
+    <text x="1136" y="66" text-anchor="end" fill="#68766d" font-size="16">CẬP NHẬT ${escapeSvg(date)}</text>
+    ${columnMarkup(risers, 64, "Tăng giá", "#278356", "+")}
+    ${columnMarkup(fallers, 600, "Giảm giá", "#c45d57", "−")}
+    <text x="600" y="${height - 24}" text-anchor="middle" fill="#87948b" font-size="13">FPL TOOLS · fpl-musvn.vercel.app</text>
+  </svg>`;
+  const imageUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+  try {
+    const image = new Image();
+    image.src = imageUrl;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Không thể tạo ảnh trên thiết bị này.");
+    context.drawImage(image, 0, 0);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Không thể xuất ảnh.")), "image/png");
+    });
+    return new File([blob], "musvn-bien-dong-gia.png", { type: "image/png" });
+  } finally {
+    URL.revokeObjectURL(imageUrl);
+  }
 }
 
 function TransferColumn({
