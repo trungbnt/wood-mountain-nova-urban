@@ -5,12 +5,20 @@ import { useState, type ReactNode } from "react";
 const links = [
   { to: "/", label: "Trang chủ" },
   { to: "/live", label: "Đối đầu trực tiếp" },
-  { to: "/gw-summary", label: "Tổng kết GW" },
   { to: "/fpl-tools", label: "Công cụ FPL" },
-  { to: "/series", label: "Serie" },
   { to: "/standings", label: "Bảng xếp hạng" },
   { to: "/achievements", label: "Bảng thành tích" },
   { to: "/rules", label: "Điều lệ" },
+] as const;
+
+const fplSectionLinks = [
+  { to: "/fpl-tools", label: "Công cụ FPL" },
+  { to: "/gw-summary", label: "Tổng kết GW" },
+] as const;
+
+const standingsSectionLinks = [
+  { to: "/standings", label: "Bảng xếp hạng" },
+  { to: "/series", label: "Serie" },
 ] as const;
 
 export function Shell({
@@ -21,6 +29,12 @@ export function Shell({
   children: ReactNode;
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const sectionLinks =
+    path === "/fpl-tools" || path === "/gw-summary"
+      ? fplSectionLinks
+      : path === "/standings" || path === "/series"
+        ? standingsSectionLinks
+        : null;
   const [open, setOpen] = useState(false);
   const stamp = updated
     ? new Date(updated).toLocaleString("vi-VN", {
@@ -45,7 +59,10 @@ export function Shell({
           </Link>
           <nav className="ml-4 hidden items-center gap-1 md:flex">
             {links.map((l) => {
-              const active = path === l.to;
+              const active =
+                path === l.to ||
+                (l.to === "/fpl-tools" && path === "/gw-summary") ||
+                (l.to === "/standings" && path === "/series");
               return (
                 <Link
                   key={l.to}
@@ -79,9 +96,17 @@ export function Shell({
                 key={l.to}
                 to={l.to}
                 onClick={() => setOpen(false)}
-                aria-current={path === l.to ? "page" : undefined}
+                aria-current={
+                  path === l.to ||
+                  (l.to === "/fpl-tools" && path === "/gw-summary") ||
+                  (l.to === "/standings" && path === "/series")
+                    ? "page"
+                    : undefined
+                }
                 className={`rounded-xl px-3 py-3 text-sm font-medium transition ${
-                  path === l.to
+                  path === l.to ||
+                  (l.to === "/fpl-tools" && path === "/gw-summary") ||
+                  (l.to === "/standings" && path === "/series")
                     ? "bg-primary text-primary-fg"
                     : "text-muted hover:bg-surface hover:text-ink"
                 }`}
@@ -92,7 +117,33 @@ export function Shell({
           </nav>
         ) : null}
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-6">
+        {sectionLinks ? (
+          <nav
+            className="mb-5 flex gap-2 overflow-x-auto border-b border-line pb-3"
+            aria-label="Điều hướng mục"
+          >
+            {sectionLinks.map((link) => {
+              const active = path === link.to;
+              return (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  aria-current={active ? "page" : undefined}
+                  className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
+                    active
+                      ? "bg-primary text-primary-fg"
+                      : "border border-line bg-surface text-muted hover:text-ink"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : null}
+        {children}
+      </main>
     </div>
   );
 }
